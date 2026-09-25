@@ -7,6 +7,7 @@ enum ProviderError: LocalizedError, Equatable {
     case missingLogin
     case noUsageData(provider: String)
     case unparsableResponse(provider: String)
+    case unexpectedFormat(provider: String, body: String)
 
     var errorDescription: String? {
         switch self {
@@ -24,11 +25,13 @@ enum ProviderError: LocalizedError, Equatable {
         case .missingBudget:
             return "No monthly budget set. Add one in Settings."
         case .missingLogin:
-            return "No Codex login found. Install the Codex CLI (npm install -g @openai/codex) and run codex login."
+            return "No local login found. Install the CLI and sign in (codex login, or vibe setup)."
         case let .noUsageData(provider):
-            return "\(provider): no usage windows reported (is Codex enabled on your plan?)."
+            return "\(provider): no usage windows reported (is the plan active?)."
         case let .unparsableResponse(provider):
             return "\(provider): unexpected response format."
+        case let .unexpectedFormat(provider, body):
+            return "\(provider): unrecognized usage format — \(body)"
         }
     }
 }
@@ -66,6 +69,8 @@ enum ProviderClient {
         case .openai: return try await fetchOpenAI(apiKey: apiKey, budget: account.monthlyBudget)
         case .anthropic: return try await fetchAnthropic(apiKey: apiKey, budget: account.monthlyBudget)
         case .mistral: return try await fetchMistral(apiKey: apiKey, budget: account.monthlyBudget)
+        case .mistralVibe:
+            return try await fetchMistralVibe(apiKey: apiKey ?? mistralVibeAPIKey())
         case .openrouter: return try await fetchOpenRouter(apiKey: apiKey)
         case .chatgpt: return try await fetchChatGPT()
         }
@@ -318,6 +323,104 @@ enum ProviderClient {
         }
     }
 
+    // MARK: - Mistral Vibe (subscription)
+
+    /// The Mistral Vibe CLI stores its API key in $VIBE_HOME/.env as
+    /// MISTRAL_API_KEY=... The Vibe plan's monthly quota is read from the
+    /// console endpoints the CLI itself uses (whoami) plus the usage page's
+    /// billing endpoint. Both are undocumented, so responses are searched
+    /// structurally for a percentage and failures carry the raw body.
+    static func fetchMistralVibe(apiKey: String?) async throws -> UsageSnapshot {
+        guard let apiKey, !apiKey.isEmpty else { throw ProviderError.missingLogin }
+        let headers = ["Authorization": "Bearer \(apiKey)"]
+
+        let whoami = try await get(URL(string: "https://console.mistral.ai/api/vibe/whoami")!,
+                                   headers: headers,
+                                   provider: "Mistral (Vibe)")
+        if let snapshot = vibePercentageSnapshot(from: whoami) {
+            return snapshot
+        }
+
+        if let usage = try? await get(URL(string: "https://console.mistral.ai/api/billing/v2/vibe-usage")!,
+                                      headers: headers,
+                                      provider: "Mistral (Vibe)"),
+           let snapshot = vibePercentageSnapshot(from: usage) {
+            return snapshot
+        }
+
+        throw ProviderError.unexpectedFormat(provider: "Mistral (Vibe)",
+                                             body: bodySnippet(whoami))
+    }
+
+    /// Finds a 0-100 percentage under any key containing "percent" and
+    /// builds a monthly-quota snapshot from it.
+    private static func vibePercentageSnapshot(from data: Data) -> UsageSnapshot? {
+        guard let json = try? JSONSerialization.jsonObject(with: data) else { return nil }
+
+        var percent: Double?
+        func walk(_ node: Any) {
+            if let dict = node as? [String: Any] {
+                for (key, value) in dict {
+                    // JSONSerialization produces NSNumber for both numbers and
+                    // booleans, and Bool bridges to Double, so exclude bools.
+                    if key.lowercased().contains("percent"), value is Bool == false,
+                       let number = value as? Double, (0...100).contains(number) {
+                        percent = number
+                    } else {
+                        walk(value)
+                    }
+                }
+            } else if let array = node as? [Any] {
+                for element in array { walk(element) }
+            }
+        }
+        walk(json)
+
+        guard var percent else { return nil }
+        percent = min(max(percent, 0), 100)
+        return UsageSnapshot(
+            used: percent,
+            limit: 100,
+            resetDate: nextMonthStart(),
+            unit: .percent,
+            label: "monthly plan"
+        )
+    }
+
+    /// Reads MISTRAL_API_KEY from the Vibe CLI's dotenv file.
+    static func mistralVibeAPIKey(vibeHome: URL? = nil) -> String? {
+        let home = vibeHome ?? defaultVibeHome()
+        guard let contents = try? String(contentsOf: home.appendingPathComponent(".env"),
+                                         encoding: .utf8)
+        else { return nil }
+
+        for line in contents.split(whereSeparator: \.isNewline) {
+            let parts = line.split(separator: "=", maxSplits: 1)
+            guard parts.count == 2,
+                  parts[0].trimmingCharacters(in: .whitespaces) == "MISTRAL_API_KEY"
+            else { continue }
+            let key = parts[1]
+                .trimmingCharacters(in: .whitespaces)
+                .trimmingCharacters(in: CharacterSet(charactersIn: "\"'"))
+            return key.isEmpty ? nil : key
+        }
+        return nil
+    }
+
+    private static func defaultVibeHome() -> URL {
+        if let home = ProcessInfo.processInfo.environment["VIBE_HOME"], !home.isEmpty {
+            return URL(fileURLWithPath: home)
+        }
+        return FileManager.default
+            .homeDirectoryForCurrentUser
+            .appendingPathComponent(".vibe")
+    }
+
+    private static func bodySnippet(_ data: Data) -> String {
+        String(data: data.prefix(200), encoding: .utf8)?
+            .trimmingCharacters(in: .whitespacesAndNewlines) ?? "empty response"
+    }
+
     // MARK: - ChatGPT (Codex subscription)
 
     private struct ChatGPTUsageResponse: Decodable {
@@ -410,7 +513,7 @@ enum ProviderClient {
         return CodexCredentials(accessToken: accessToken, accountID: accountID)
     }
 
-    private static func defaultCodexAuthURL() -> URL {
+    static func defaultCodexAuthURL() -> URL {
         if let codexHome = ProcessInfo.processInfo.environment["CODEX_HOME"], !codexHome.isEmpty {
             return URL(fileURLWithPath: codexHome).appendingPathComponent("auth.json")
         }

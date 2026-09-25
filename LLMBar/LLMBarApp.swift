@@ -13,10 +13,5 @@ struct LLMBarApp: App {
                 .monospacedDigit()
         }
         .menuBarExtraStyle(.window)
-
-        Settings {
-            SettingsView()
-                .environment(model)
-        }
     }
 }

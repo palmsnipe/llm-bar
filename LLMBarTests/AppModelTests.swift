@@ -13,7 +13,14 @@ struct AppModelTests {
     }
 
     private func freshModel() -> AppModel {
-        AppModel(defaults: freshDefaults())
+        AppModel(defaults: freshDefaults(), detector: .none)
+    }
+
+    private func stubbedModel(
+        _ defaults: UserDefaults,
+        detected: [Account]
+    ) -> AppModel {
+        AppModel(defaults: defaults, detector: LoginDetector { detected })
     }
 
     @Test func statusBarShowsLowestRemainingByDefault() {
@@ -72,12 +79,45 @@ struct AppModelTests {
         let defaults = UserDefaults(suiteName: name)!
         defer { defaults.removePersistentDomain(forName: name) }
 
-        let model = AppModel(defaults: defaults)
+        let model = AppModel(defaults: defaults, detector: .none)
         let account = Account(name: "Persisted", provider: .chatgpt, enabled: true)
         model.accounts = [account]
 
-        let reloaded = AppModel(defaults: defaults)
+        let reloaded = AppModel(defaults: defaults, detector: .none)
         #expect(reloaded.accounts.map(\.name) == ["Persisted"])
         #expect(reloaded.accounts.first?.provider == .chatgpt)
+    }
+
+    @Test func detectedLoginsBecomeAccountsOnce() {
+        let name = "llmbar-tests-\(UUID().uuidString)"
+        let defaults = UserDefaults(suiteName: name)!
+        defer { defaults.removePersistentDomain(forName: name) }
+
+        let codex = Account(name: "ChatGPT (Codex)", provider: .chatgpt,
+                            enabled: true, autoDetected: true)
+        let model = stubbedModel(defaults, detected: [codex])
+        #expect(model.accounts.map(\.provider) == [.chatgpt])
+
+        // A second launch must not duplicate the auto-added account.
+        let reloaded = stubbedModel(defaults, detected: [codex])
+        #expect(reloaded.accounts.filter { $0.provider == .chatgpt }.count == 1)
+    }
+
+    @Test func removedAutoAccountsAreNotReadded() {
+        let name = "llmbar-tests-\(UUID().uuidString)"
+        let defaults = UserDefaults(suiteName: name)!
+        defer { defaults.removePersistentDomain(forName: name) }
+
+        let codex = Account(name: "ChatGPT (Codex)", provider: .chatgpt,
+                            enabled: true, autoDetected: true)
+        let model = stubbedModel(defaults, detected: [codex])
+        guard let account = model.accounts.first else {
+            Issue.record("expected the detected account to exist")
+            return
+        }
+        model.removeAccount(account)
+
+        let reloaded = stubbedModel(defaults, detected: [codex])
+        #expect(reloaded.accounts.isEmpty)
     }
 }

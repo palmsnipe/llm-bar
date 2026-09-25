@@ -4,6 +4,7 @@ enum ProviderKind: String, Codable, CaseIterable, Identifiable {
     case openai
     case anthropic
     case mistral
+    case mistralVibe = "mistral-vibe"
     case openrouter
     case chatgpt
 
@@ -13,7 +14,8 @@ enum ProviderKind: String, Codable, CaseIterable, Identifiable {
         switch self {
         case .openai: "OpenAI"
         case .anthropic: "Anthropic"
-        case .mistral: "Mistral"
+        case .mistral: "Mistral (Admin API)"
+        case .mistralVibe: "Mistral (Vibe)"
         case .openrouter: "OpenRouter"
         case .chatgpt: "ChatGPT (Codex)"
         }
@@ -23,7 +25,7 @@ enum ProviderKind: String, Codable, CaseIterable, Identifiable {
         switch self {
         case .openai: "circle.circle"
         case .anthropic: "sparkle"
-        case .mistral: "wind"
+        case .mistral, .mistralVibe: "wind"
         case .openrouter: "arrow.triangle.branch"
         case .chatgpt: "laptopcomputer"
         }
@@ -35,9 +37,9 @@ enum ProviderKind: String, Codable, CaseIterable, Identifiable {
     }
 
     /// Whether the provider authenticates with an API key stored in the
-    /// Keychain. ChatGPT subscription usage reuses the local Codex CLI login.
+    /// Keychain. ChatGPT and Mistral Vibe reuse local CLI logins instead.
     var requiresAPIKey: Bool {
-        self != .chatgpt
+        self != .chatgpt && self != .mistralVibe
     }
 
     var helpText: String {
@@ -48,6 +50,8 @@ enum ProviderKind: String, Codable, CaseIterable, Identifiable {
             "Uses the Anthropic Admin API (admin key, starts with sk-ant-admin) to read month-to-date spend."
         case .mistral:
             "Uses the Mistral Admin API to read month-to-date spend and the organization spend limit."
+        case .mistralVibe:
+            "Reads your Vibe plan's monthly usage with the API key stored by the Mistral Vibe CLI (~/.vibe/.env). No key needed."
         case .openrouter:
             "Reads the spending cap and remaining credits of your OpenRouter API key."
         case .chatgpt:
@@ -65,6 +69,9 @@ struct Account: Codable, Identifiable, Hashable {
     /// fallback for Mistral when no organization spend limit is configured.
     var monthlyBudget: Double?
     var enabled: Bool = true
+    /// True when the account was created automatically from a detected
+    /// local login rather than manually in Settings.
+    var autoDetected: Bool?
 }
 
 /// How a usage amount is expressed: money or a percentage of a quota.

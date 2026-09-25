@@ -38,7 +38,7 @@ struct MenuContentView: View {
                 .foregroundStyle(.secondary)
                 .multilineTextAlignment(.center)
             Button {
-                AppSettings.open()
+                AppSettings.open(model: model)
             } label: {
                 Text("Open Settings")
             }
@@ -70,7 +70,7 @@ struct MenuContentView: View {
             .buttonStyle(.plain)
             .help("Refresh now")
             Button {
-                AppSettings.open()
+                AppSettings.open(model: model)
             } label: {
                 Label("Settings", systemImage: "gear")
                     .labelStyle(.iconOnly)

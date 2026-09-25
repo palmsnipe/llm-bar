@@ -1,13 +1,35 @@
 import AppKit
+import SwiftUI
 
-/// Opens the app's Settings scene. `SettingsLink` / `openSettings` are
-/// unreliable inside a MenuBarExtra window, so this drives the NSApplication
-/// action that the Settings scene registers.
+/// Owns the settings window. The SwiftUI `Settings` scene never registers
+/// its window action in a MenuBarExtra-only app, so `SettingsLink` and the
+/// `showSettingsWindow:` selector are both dead ends; hosting the view in a
+/// plain NSWindow always works.
+@MainActor
 enum AppSettings {
-    @MainActor
-    static func open() {
+    private static var windowController: NSWindowController?
+
+    static func open(model: AppModel) {
+        if let windowController, let window = windowController.window {
+            window.makeKeyAndOrderFront(nil)
+            NSApp.activate(ignoringOtherApps: true)
+            return
+        }
+
+        let hostingController = NSHostingController(
+            rootView: SettingsView().environment(model)
+        )
+        let window = NSWindow(contentViewController: hostingController)
+        window.title = "LLM Bar Settings"
+        window.styleMask = [.titled, .closable, .miniaturizable]
+        window.setContentSize(NSSize(width: 580, height: 470))
+        window.isReleasedWhenClosed = false
+        window.center()
+
+        let controller = NSWindowController(window: window)
+        windowController = controller
+        controller.showWindow(nil)
+        window.makeKeyAndOrderFront(nil)
         NSApp.activate(ignoringOtherApps: true)
-        if NSApp.sendAction(Selector(("showSettingsWindow:")), to: nil, from: nil) { return }
-        NSApp.sendAction(Selector(("showPreferencesWindow:")), to: nil, from: nil)
     }
 }

@@ -12,14 +12,23 @@ Built with SwiftUI (`MenuBarExtra` + a native `Settings` scene), targeting the l
 | --- | --- | --- |
 | OpenAI | Month-to-date spend via the [Admin Costs API](https://platform.openai.com/docs/api-reference/usage) | Admin key (`sk-admin-…`) from platform.openai.com → Org Settings → API Keys (Admin) |
 | Anthropic | Month-to-date spend via the [Cost Report API](https://platform.claude.com/docs/en/manage-claude/usage-cost-api) | Admin key (`sk-ant-admin…`) from the Claude Console → Settings |
-| Mistral | Month-to-date spend + organization spend limit via the [Admin API](https://docs.mistral.ai/admin/admin-api/overview) | Admin API key from backoffice.mistral.ai |
+| Mistral (Admin API) | Month-to-date spend + organization spend limit via the [Admin API](https://docs.mistral.ai/admin/admin-api/overview) | Admin API key from backoffice.mistral.ai |
+| Mistral (Vibe) | Your Vibe plan's monthly usage via `console.mistral.ai` (the same endpoints the Vibe CLI uses) | None — reuses the key stored by the Vibe CLI in `~/.vibe/.env` |
 | OpenRouter | Per-key spending cap and remaining credits via [`/api/v1/key`](https://openrouter.ai/docs/api_reference/limits) | API key (`sk-or-v1-…`) from openrouter.ai → Keys |
 | ChatGPT | Your plan's Codex usage windows (5-hour and weekly) via `chatgpt.com/backend-api/wham/usage` | None — reuses the local Codex CLI login |
+
+### Automatic detection
+
+On launch the app scans for local CLI logins and creates accounts for them: a
+Codex login (`~/.codex/auth.json`) becomes a ChatGPT (Codex) account, and a
+Vibe CLI key (`~/.vibe/.env`) becomes a Mistral (Vibe) account. Removing a
+detected account in Settings stops it from coming back.
 
 How "remaining" is computed:
 
 - **OpenAI / Anthropic** do not expose your budget through the API, so spend is measured against a monthly budget you set in Settings. Resets at the start of the next calendar month.
-- **Mistral** reports the organization spend limit; your Settings budget is used as a fallback if none is configured (the Admin API is currently an enterprise-tier preview, so the app parses its responses defensively).
+- **Mistral (Admin API)** reports the organization spend limit; your Settings budget is used as a fallback if none is configured (the Admin API is currently an enterprise-tier preview, so the app parses its responses defensively).
+- **Mistral (Vibe)** reads the plan's monthly usage percentage from the console's vibe endpoints. These are undocumented and can change; if the format is unrecognized the menu shows the raw response snippet so it can be reported or fixed.
 - **OpenRouter** uses the key's spending cap when one is set (with its reset schedule), otherwise the prepaid credit balance.
 - **ChatGPT** subscriptions (Plus/Pro) have no official usage API. Like [CodexBar](https://github.com/steipete/CodexBar), the app reads the OAuth token stored by the Codex CLI (`~/.codex/auth.json`) and shows the tighter of the two quota windows. One-time setup:
 
@@ -62,7 +71,7 @@ snapshots. No network calls or real credentials are involved.
 
 ## Privacy
 
-API keys are stored in the macOS Keychain and sent only to the provider's own usage endpoints. Usage numbers are fetched directly from the providers; nothing else leaves your Mac.
+API keys are stored in the macOS Keychain and sent only to the provider's own usage endpoints. The ChatGPT and Mistral (Vibe) accounts reuse the logins already stored on your Mac by their CLIs — the app reads them, never writes them, and never persists them. Usage numbers are fetched directly from the providers; nothing else leaves your Mac.
 
 ## Project layout
 
@@ -70,11 +79,12 @@ API keys are stored in the macOS Keychain and sent only to the provider's own us
 ├── LLMBar.xcodeproj
 │   └── project.xcproj        # Xcode JSON project format (no pbxproj)
 ├── LLMBar
-│   ├── LLMBarApp.swift       # MenuBarExtra + Settings scenes
+│   ├── LLMBarApp.swift       # MenuBarExtra scene
 │   ├── AppModel.swift        # Accounts, refresh loop, status bar text
-│   ├── AppSettings.swift     # Opens the Settings window from the menu
+│   ├── AppSettings.swift     # The settings NSWindow (hosted SwiftUI)
+│   ├── LoginDetector.swift   # Detects local Codex / Vibe CLI logins
 │   ├── Models.swift          # Account, UsageSnapshot, provider kinds
-│   ├── Providers.swift       # OpenAI / Anthropic / Mistral / OpenRouter / ChatGPT clients
+│   ├── Providers.swift       # Provider clients (OpenAI, Anthropic, Mistral, Vibe, OpenRouter, ChatGPT)
 │   ├── KeychainStore.swift   # API key storage
 │   ├── MenuContentView.swift # Dropdown: progress bars, %, reset countdown
 │   └── SettingsView.swift    # Accounts & preferences editor
@@ -82,7 +92,8 @@ API keys are stored in the macOS Keychain and sent only to the provider's own us
     ├── MockURLProtocol.swift     # Route-based URL stubbing
     ├── ProviderClientTests.swift # Provider parsing with canned JSON
     ├── ChatGPTUsageTests.swift   # Codex window selection & auth file
-    └── AppModelTests.swift       # Status bar text, persistence
+    ├── MistralVibeTests.swift    # Vibe percentage parsing & dotenv key
+    └── AppModelTests.swift       # Status bar text, persistence, auto-detection
 ```
 
 Adding a provider is one enum case in `Models.swift` (`ProviderKind`) plus a fetch function in `Providers.swift`.
@@ -90,6 +101,6 @@ Adding a provider is one enum case in `Models.swift` (`ProviderKind`) plus a fet
 ## Limitations
 
 - Claude Pro subscription quotas are not exposed by any official API; use the Anthropic API provider (admin key) for platform spend.
-- The ChatGPT provider depends on the Codex CLI login and an undocumented `wham/usage` endpoint; it can break if OpenAI changes it.
+- The ChatGPT and Mistral (Vibe) providers depend on CLI logins and undocumented backend endpoints; they can break if OpenAI or Mistral change them.
 - Anthropic's `cost_report` sums to the current day; the last partial day may lag slightly behind the dashboard.
 - Mistral's Admin API is in preview and restricted to enterprise plans; expect errors otherwise.

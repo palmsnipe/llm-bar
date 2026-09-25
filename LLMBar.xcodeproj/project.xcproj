@@ -34,6 +34,12 @@
           ]
         },
         {
+          "path": "LoginDetector.swift",
+          "target-membership": [
+            "LLMBar/compile-sources"
+          ]
+        },
+        {
           "path": "LLMBarApp.swift",
           "target-membership": [
             "LLMBar/compile-sources"
@@ -92,6 +98,12 @@
         },
         {
           "path": "ChatGPTUsageTests.swift",
+          "target-membership": [
+            "LLMBarTests/compile-sources"
+          ]
+        },
+        {
+          "path": "MistralVibeTests.swift",
           "target-membership": [
             "LLMBarTests/compile-sources"
           ]

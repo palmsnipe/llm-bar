@@ -35,17 +35,20 @@ final class AppModel {
     }
 
     private let defaults: UserDefaults
+    private let detector: LoginDetector
     private static let accountsKey = "accounts"
     private static let intervalKey = "refreshIntervalMinutes"
     private static let displayModeKey = "displayMode"
+    private static let dismissedKey = "dismissedAutoProviders"
     private static let defaultInterval = 15
 
     private var timer: Timer?
     private var clockTimer: Timer?
     private var refreshTask: Task<Void, Never>?
 
-    init(defaults: UserDefaults = .standard) {
+    init(defaults: UserDefaults = .standard, detector: LoginDetector = .standard) {
         self.defaults = defaults
+        self.detector = detector
         if let data = defaults.data(forKey: Self.accountsKey),
            let saved = try? JSONDecoder().decode([Account].self, from: data) {
             accounts = saved
@@ -56,9 +59,21 @@ final class AppModel {
         displayMode = DisplayMode(rawValue: modeRaw ?? "") ?? .lowestRemaining
         launchAtLogin = SMAppService.mainApp.status == .enabled
 
+        addAutoDetectedAccounts()
         refresh()
         restartTimer()
         startClock()
+    }
+
+    /// Creates accounts for local CLI logins found on this machine
+    /// (Codex CLI for ChatGPT, Vibe CLI for Mistral). Providers the user
+    /// has removed are not re-added.
+    private func addAutoDetectedAccounts() {
+        let dismissed = Set(defaults.stringArray(forKey: Self.dismissedKey) ?? [])
+        for candidate in detector.detect() where !dismissed.contains(candidate.provider.rawValue) {
+            guard !accounts.contains(where: { $0.provider == candidate.provider }) else { continue }
+            accounts.append(candidate)
+        }
     }
 
     // MARK: - Accounts
@@ -84,6 +99,11 @@ final class AppModel {
         accounts.removeAll { $0.id == account.id }
         states[account.id] = nil
         KeychainStore.deleteKey(for: account.id)
+        if account.autoDetected == true {
+            var dismissed = Set(defaults.stringArray(forKey: Self.dismissedKey) ?? [])
+            dismissed.insert(account.provider.rawValue)
+            defaults.set(Array(dismissed), forKey: Self.dismissedKey)
+        }
     }
 
     func state(for account: Account) -> AccountState {

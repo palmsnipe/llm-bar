@@ -58,6 +58,8 @@ final class MockURLProtocol: URLProtocol {
 
 enum Fixtures {
     /// Points ProviderClient at a session backed by MockURLProtocol.
+    /// Tests that can reach more than one endpoint must register every
+    /// path they touch, since routes persist across the whole run.
     static func activate() {
         let configuration = URLSessionConfiguration.ephemeral
         configuration.protocolClasses = [MockURLProtocol.self]

@@ -31,24 +31,20 @@ struct SettingsView: View {
                         editorIsNew = false
                     }
                 }
-            } header: {
-                Text("Accounts")
-            } footer: {
-                Text("Click an account to edit it. API keys are stored in the macOS Keychain and only used to query each provider's usage endpoints.")
-            }
-        }
-        .formStyle(.grouped)
-        .frame(width: 560, height: 440)
-        .toolbar {
-            ToolbarItem(placement: .primaryAction) {
                 Button {
                     editorTarget = Account(name: "", provider: .openai)
                     editorIsNew = true
                 } label: {
-                    Label("Add Account", systemImage: "plus")
+                    Label("Add Account…", systemImage: "plus")
                 }
+            } header: {
+                Text("Accounts")
+            } footer: {
+                Text("Click an account to edit it. ChatGPT and Mistral (Vibe) accounts are created automatically when their CLI logins exist. API keys are stored in the macOS Keychain.")
             }
         }
+        .formStyle(.grouped)
+        .frame(width: 560, height: 460)
         .sheet(item: $editorTarget) { account in
             AccountEditor(account: account, isNew: editorIsNew)
         }
@@ -65,7 +61,7 @@ struct SettingsView: View {
                     .foregroundStyle(.tint)
                 VStack(alignment: .leading) {
                     Text(account.name.isEmpty ? "Untitled" : account.name)
-                    Text(account.provider.displayName)
+                    Text(rowSubtitle)
                         .font(.caption)
                         .foregroundStyle(.secondary)
                 }
@@ -81,6 +77,14 @@ struct SettingsView: View {
             }
             .contentShape(Rectangle())
             .onTapGesture { onEdit() }
+        }
+
+        private var rowSubtitle: String {
+            var parts = [account.provider.displayName]
+            if account.autoDetected == true {
+                parts.append("detected automatically")
+            }
+            return parts.joined(separator: " · ")
         }
     }
 }
@@ -121,7 +125,6 @@ struct AccountEditor: View {
     private var showsBudget: Bool {
         provider.requiresManualBudget || provider == .mistral
     }
-
     var body: some View {
         VStack(spacing: 0) {
             Form {
@@ -187,6 +190,7 @@ struct AccountEditor: View {
         case .openai: Text("sk-admin-…")
         case .anthropic: Text("sk-ant-admin…")
         case .mistral: Text("Admin API key")
+        case .mistralVibe: Text("")
         case .openrouter: Text("sk-or-v1-…")
         case .chatgpt: Text("")
         }
@@ -195,6 +199,9 @@ struct AccountEditor: View {
     private var keyFooter: String {
         if provider == .chatgpt {
             return "Usage is read from the login created by the Codex CLI (codex login). Nothing to paste."
+        }
+        if provider == .mistralVibe {
+            return "Usage is read with the key stored by the Mistral Vibe CLI (~/.vibe/.env). Nothing to paste."
         }
         if !isNew, model.apiKey(for: account) != nil {
             return "A key is stored in the Keychain. Enter a new one only to replace it."
@@ -210,7 +217,7 @@ struct AccountEditor: View {
             "Anthropic does not expose your budget, so month-to-date spend is measured against this budget."
         case .mistral:
             "Used as a fallback when the organization has no configured monthly spend limit."
-        case .openrouter, .chatgpt:
+        case .mistralVibe, .openrouter, .chatgpt:
             ""
         }
     }
