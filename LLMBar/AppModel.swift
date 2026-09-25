@@ -6,11 +6,11 @@ import ServiceManagement
 @MainActor
 @Observable
 final class AppModel {
-    private(set) var accounts: [Account] = [] {
+    var accounts: [Account] = [] {
         didSet { persistAccounts() }
     }
 
-    private(set) var states: [UUID: AccountState] = [:]
+    var states: [UUID: AccountState] = [:]
     private(set) var lastRefresh: Date?
     private(set) var isRefreshing = false
 
@@ -34,7 +34,7 @@ final class AppModel {
         didSet { setLaunchAtLogin(launchAtLogin) }
     }
 
-    private let defaults = UserDefaults.standard
+    private let defaults: UserDefaults
     private static let accountsKey = "accounts"
     private static let intervalKey = "refreshIntervalMinutes"
     private static let displayModeKey = "displayMode"
@@ -44,7 +44,8 @@ final class AppModel {
     private var clockTimer: Timer?
     private var refreshTask: Task<Void, Never>?
 
-    init() {
+    init(defaults: UserDefaults = .standard) {
+        self.defaults = defaults
         if let data = defaults.data(forKey: Self.accountsKey),
            let saved = try? JSONDecoder().decode([Account].self, from: data) {
             accounts = saved

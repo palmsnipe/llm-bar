@@ -119,7 +119,7 @@ struct AccountEditor: View {
     }
 
     private var showsBudget: Bool {
-        provider != .openrouter
+        provider.requiresManualBudget || provider == .mistral
     }
 
     var body: some View {
@@ -136,7 +136,9 @@ struct AccountEditor: View {
                 }
 
                 Section {
-                    SecureField("API key", text: $apiKey, prompt: placeholderKey)
+                    if provider.requiresAPIKey {
+                        SecureField("API key", text: $apiKey, prompt: placeholderKey)
+                    }
                     Text(provider.helpText)
                         .font(.caption)
                         .foregroundStyle(.secondary)
@@ -186,10 +188,14 @@ struct AccountEditor: View {
         case .anthropic: Text("sk-ant-admin…")
         case .mistral: Text("Admin API key")
         case .openrouter: Text("sk-or-v1-…")
+        case .chatgpt: Text("")
         }
     }
 
     private var keyFooter: String {
+        if provider == .chatgpt {
+            return "Usage is read from the login created by the Codex CLI (codex login). Nothing to paste."
+        }
         if !isNew, model.apiKey(for: account) != nil {
             return "A key is stored in the Keychain. Enter a new one only to replace it."
         }
@@ -204,14 +210,14 @@ struct AccountEditor: View {
             "Anthropic does not expose your budget, so month-to-date spend is measured against this budget."
         case .mistral:
             "Used as a fallback when the organization has no configured monthly spend limit."
-        case .openrouter:
+        case .openrouter, .chatgpt:
             ""
         }
     }
 
     private var canSave: Bool {
         !name.trimmingCharacters(in: .whitespaces).isEmpty
-            && (isNew ? !apiKey.isEmpty : true)
+            && (!isNew || !provider.requiresAPIKey || !apiKey.isEmpty)
             && (monthlyBudget.isEmpty || Double(monthlyBudget) != nil)
     }
 

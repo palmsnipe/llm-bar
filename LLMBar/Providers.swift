@@ -1,9 +1,11 @@
 import Foundation
 
-enum ProviderError: LocalizedError {
+enum ProviderError: LocalizedError, Equatable {
     case http(status: Int, provider: String, body: String)
     case missingKey
     case missingBudget
+    case missingLogin
+    case noUsageData(provider: String)
     case unparsableResponse(provider: String)
 
     var errorDescription: String? {
@@ -21,6 +23,10 @@ enum ProviderError: LocalizedError {
             return "No API key set. Add one in Settings."
         case .missingBudget:
             return "No monthly budget set. Add one in Settings."
+        case .missingLogin:
+            return "No Codex login found. Install the Codex CLI (npm install -g @openai/codex) and run codex login."
+        case let .noUsageData(provider):
+            return "\(provider): no usage windows reported (is Codex enabled on your plan?)."
         case let .unparsableResponse(provider):
             return "\(provider): unexpected response format."
         }
@@ -28,9 +34,11 @@ enum ProviderError: LocalizedError {
 }
 
 /// One client per provider. All calls are plain HTTPS GETs with an API key;
-/// responses are decoded with tolerant, minimal schemas.
+/// responses are decoded with tolerant, minimal schemas. The session is a
+/// var so tests can substitute a stubbed URLSession.
 enum ProviderClient {
-    static let urlSession = URLSession(configuration: {
+    /// Swappable so tests can substitute a stubbed URLSession.
+    nonisolated(unsafe) static var urlSession = URLSession(configuration: {
         let configuration = URLSessionConfiguration.ephemeral
         configuration.timeoutIntervalForRequest = 20
         return configuration
@@ -59,6 +67,7 @@ enum ProviderClient {
         case .anthropic: return try await fetchAnthropic(apiKey: apiKey, budget: account.monthlyBudget)
         case .mistral: return try await fetchMistral(apiKey: apiKey, budget: account.monthlyBudget)
         case .openrouter: return try await fetchOpenRouter(apiKey: apiKey)
+        case .chatgpt: return try await fetchChatGPT()
         }
     }
 
@@ -105,7 +114,7 @@ enum ProviderClient {
             used: spend,
             limit: budget,
             resetDate: nextMonthStart(),
-            currency: decoded.data.first?.results.first?.amount?.currency ?? "USD"
+            unit: .currency(decoded.data.first?.results.first?.amount?.currency ?? "USD")
         )
     }
 
@@ -148,7 +157,7 @@ enum ProviderClient {
             used: spend,
             limit: budget,
             resetDate: nextMonthStart(),
-            currency: "USD"
+            unit: .currency("USD")
         )
     }
 
@@ -196,7 +205,7 @@ enum ProviderClient {
             used: spend,
             limit: limit,
             resetDate: nextMonthStart(),
-            currency: currency ?? "EUR"
+            unit: .currency(currency ?? "EUR")
         )
     }
 
@@ -272,7 +281,7 @@ enum ProviderClient {
                 used: max(limit - remaining, 0),
                 limit: limit,
                 resetDate: openRouterReset(from: keyInfo.limitReset),
-                currency: "USD"
+                unit: .currency("USD")
             )
         }
 
@@ -288,7 +297,7 @@ enum ProviderClient {
             used: credits.totalUsage ?? 0,
             limit: totalCredits,
             resetDate: nil,
-            currency: "USD"
+            unit: .currency("USD")
         )
     }
 
@@ -307,6 +316,107 @@ enum ProviderClient {
         default:
             return nil
         }
+    }
+
+    // MARK: - ChatGPT (Codex subscription)
+
+    private struct ChatGPTUsageResponse: Decodable {
+        struct Window: Decodable {
+            let usedPercent: Double?
+            let resetAt: Double?
+            let resetAfterSeconds: Double?
+        }
+        struct RateLimit: Decodable {
+            let primaryWindow: Window?
+            let secondaryWindow: Window?
+        }
+        let rateLimit: RateLimit?
+    }
+
+    struct CodexCredentials {
+        let accessToken: String
+        let accountID: String?
+    }
+
+    /// ChatGPT Pro/Plus subscription usage is not exposed by any official
+    /// API. Like CodexBar, this provider reuses the local Codex CLI login
+    /// (~/.codex/auth.json) and reads the account's usage windows from the
+    /// ChatGPT backend. The binding constraint (5h or weekly, whichever is
+    /// closer to its limit) becomes the account snapshot.
+    static func fetchChatGPT(authFileURL: URL? = nil) async throws -> UsageSnapshot {
+        let credentials = try codexCredentials(authFileURL: authFileURL)
+
+        var headers = ["Authorization": "Bearer \(credentials.accessToken)"]
+        if let accountID = credentials.accountID {
+            headers["chatgpt-account-id"] = accountID
+        }
+        let data = try await get(URL(string: "https://chatgpt.com/backend-api/wham/usage")!,
+                                 headers: headers,
+                                 provider: "ChatGPT (Codex)")
+        let decoder = JSONDecoder()
+        decoder.keyDecodingStrategy = .convertFromSnakeCase
+        let decoded = try decoder.decode(ChatGPTUsageResponse.self, from: data)
+
+        let windows: [(UsageSnapshot, String)] = [
+            windowSnapshot(decoded.rateLimit?.primaryWindow, label: "5h window"),
+            windowSnapshot(decoded.rateLimit?.secondaryWindow, label: "weekly window"),
+        ].compactMap { $0 }
+
+        guard !windows.isEmpty else {
+            throw ProviderError.noUsageData(provider: "ChatGPT (Codex)")
+        }
+
+        return windows.min { $0.0.remainingFraction < $1.0.remainingFraction }!.0
+    }
+
+    private static func windowSnapshot(_ window: ChatGPTUsageResponse.Window?, label: String)
+        -> (UsageSnapshot, String)?
+    {
+        guard let window, let usedPercent = window.usedPercent else { return nil }
+        let used = min(max(usedPercent, 0), 100)
+        let resetDate: Date?
+        if let resetAt = window.resetAt {
+            resetDate = Date(timeIntervalSince1970: resetAt)
+        } else if let resetAfter = window.resetAfterSeconds {
+            resetDate = Date().addingTimeInterval(resetAfter)
+        } else {
+            resetDate = nil
+        }
+        return (
+            UsageSnapshot(
+                used: used,
+                limit: 100,
+                resetDate: resetDate,
+                unit: .percent,
+                label: label
+            ),
+            label
+        )
+    }
+
+    /// Loads the OAuth token written by `codex login`.
+    static func codexCredentials(authFileURL: URL? = nil) throws -> CodexCredentials {
+        let url = authFileURL ?? defaultCodexAuthURL()
+        guard let data = try? Data(contentsOf: url),
+              let json = try? JSONSerialization.jsonObject(with: data) as? [String: Any],
+              let tokens = json["tokens"] as? [String: Any],
+              let accessToken = tokens["access_token"] as? String,
+              !accessToken.isEmpty
+        else {
+            throw ProviderError.missingLogin
+        }
+        let accountID = (tokens["account_id"] as? String)
+            ?? (json["chatgpt_account_id"] as? String)
+        return CodexCredentials(accessToken: accessToken, accountID: accountID)
+    }
+
+    private static func defaultCodexAuthURL() -> URL {
+        if let codexHome = ProcessInfo.processInfo.environment["CODEX_HOME"], !codexHome.isEmpty {
+            return URL(fileURLWithPath: codexHome).appendingPathComponent("auth.json")
+        }
+        return FileManager.default
+            .homeDirectoryForCurrentUser
+            .appendingPathComponent(".codex/auth.json")
     }
 
     // MARK: - Shared date helpers

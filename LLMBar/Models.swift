@@ -5,6 +5,7 @@ enum ProviderKind: String, Codable, CaseIterable, Identifiable {
     case anthropic
     case mistral
     case openrouter
+    case chatgpt
 
     var id: String { rawValue }
 
@@ -14,6 +15,7 @@ enum ProviderKind: String, Codable, CaseIterable, Identifiable {
         case .anthropic: "Anthropic"
         case .mistral: "Mistral"
         case .openrouter: "OpenRouter"
+        case .chatgpt: "ChatGPT (Codex)"
         }
     }
 
@@ -23,12 +25,19 @@ enum ProviderKind: String, Codable, CaseIterable, Identifiable {
         case .anthropic: "sparkle"
         case .mistral: "wind"
         case .openrouter: "arrow.triangle.branch"
+        case .chatgpt: "laptopcomputer"
         }
     }
 
     /// Whether the provider exposes no budget of its own, so the user must set one.
     var requiresManualBudget: Bool {
         self == .openai || self == .anthropic
+    }
+
+    /// Whether the provider authenticates with an API key stored in the
+    /// Keychain. ChatGPT subscription usage reuses the local Codex CLI login.
+    var requiresAPIKey: Bool {
+        self != .chatgpt
     }
 
     var helpText: String {
@@ -41,6 +50,8 @@ enum ProviderKind: String, Codable, CaseIterable, Identifiable {
             "Uses the Mistral Admin API to read month-to-date spend and the organization spend limit."
         case .openrouter:
             "Reads the spending cap and remaining credits of your OpenRouter API key."
+        case .chatgpt:
+            "Reads your ChatGPT plan's Codex usage windows (5-hour and weekly) using the login stored by the Codex CLI. No key needed."
         }
     }
 }
@@ -56,12 +67,20 @@ struct Account: Codable, Identifiable, Hashable {
     var enabled: Bool = true
 }
 
+/// How a usage amount is expressed: money or a percentage of a quota.
+enum UsageUnit: Sendable, Equatable {
+    case percent
+    case currency(String?)
+}
+
 /// A usage snapshot reported by a provider client.
 struct UsageSnapshot: Sendable {
     var used: Double
     var limit: Double
     var resetDate: Date?
-    var currency: String?
+    var unit: UsageUnit = .currency("USD")
+    /// Shown next to the provider name, e.g. "5h window" for ChatGPT.
+    var label: String?
 
     var remaining: Double { max(limit - used, 0) }
 

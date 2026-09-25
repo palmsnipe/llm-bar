@@ -22,6 +22,12 @@
           ]
         },
         {
+          "path": "AppSettings.swift",
+          "target-membership": [
+            "LLMBar/compile-sources"
+          ]
+        },
+        {
           "path": "KeychainStore.swift",
           "target-membership": [
             "LLMBar/compile-sources"
@@ -64,11 +70,46 @@
     },
     {
       "kind": "group",
+      "path": "LLMBarTests",
+      "children": [
+        {
+          "path": "MockURLProtocol.swift",
+          "target-membership": [
+            "LLMBarTests/compile-sources"
+          ]
+        },
+        {
+          "path": "ProviderClientTests.swift",
+          "target-membership": [
+            "LLMBarTests/compile-sources"
+          ]
+        },
+        {
+          "path": "AppModelTests.swift",
+          "target-membership": [
+            "LLMBarTests/compile-sources"
+          ]
+        },
+        {
+          "path": "ChatGPTUsageTests.swift",
+          "target-membership": [
+            "LLMBarTests/compile-sources"
+          ]
+        }
+      ]
+    },
+    {
+      "kind": "group",
       "name": "Products",
       "children": [
         {
           "path": "<PRODUCTS>/LLMBar.app",
           "id": "9AE9154F0B7A4E3DA3F1C001",
+          "index": false
+        },
+        {
+          "path": "<PRODUCTS>/LLMBarTests.xctest",
+          "id": "9AE9154F0B7A4E3DA3F1C002",
           "index": false
         }
       ]
@@ -96,6 +137,30 @@
         "DEVELOPMENT_ASSET_PATHS": "",
         "ENABLE_HARDENED_RUNTIME": "YES"
       }
+    },
+    {
+      "name": "LLMBarTests",
+      "id": "9AE9154F0B7A4E3DA3F1B002",
+      "product": "Products/LLMBarTests.xctest",
+      "product-type": "bundle.unit-test",
+      "test-host-target": "LLMBar",
+      "dependencies": [
+        "LLMBar"
+      ],
+      "build-phases": [
+        "compile-sources",
+        "frameworks"
+      ],
+      "build-settings": {
+        "PRODUCT_BUNDLE_IDENTIFIER": "com.cyril.llmbar.tests",
+        "PRODUCT_NAME": "LLMBarTests",
+        "SDKROOT": "macosx",
+        "SWIFT_VERSION": "6.0",
+        "MACOSX_DEPLOYMENT_TARGET": "27.0",
+        "GENERATE_INFOPLIST_FILE": "YES",
+        "TEST_HOST": "$(BUILT_PRODUCTS_DIR)/LLMBar.app/Contents/MacOS/LLMBar",
+        "BUNDLE_LOADER": "$(TEST_HOST)"
+      }
     }
   ],
   "build-settings": {
@@ -103,6 +168,7 @@
     "DEBUG_INFORMATION_FORMAT[config=Release]": "dwarf-with-dsym",
     "SWIFT_OPTIMIZATION_LEVEL[config=Debug]": "-Onone",
     "SWIFT_OPTIMIZATION_LEVEL[config=Release]": "-O",
+    "ENABLE_TESTABILITY[config=Debug]": "YES",
     "ALWAYS_SEARCH_USER_PATHS": "NO",
     "CLANG_ENABLE_MODULES": "YES"
   },

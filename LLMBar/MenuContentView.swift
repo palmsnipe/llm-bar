@@ -37,7 +37,9 @@ struct MenuContentView: View {
                 .font(.caption)
                 .foregroundStyle(.secondary)
                 .multilineTextAlignment(.center)
-            SettingsLink {
+            Button {
+                AppSettings.open()
+            } label: {
                 Text("Open Settings")
             }
                 .buttonStyle(.borderedProminent)
@@ -67,7 +69,9 @@ struct MenuContentView: View {
             }
             .buttonStyle(.plain)
             .help("Refresh now")
-            SettingsLink {
+            Button {
+                AppSettings.open()
+            } label: {
                 Label("Settings", systemImage: "gear")
                     .labelStyle(.iconOnly)
             }
@@ -120,7 +124,12 @@ private struct AccountRowView: View {
             VStack(alignment: .leading, spacing: 6) {
                 HStack(alignment: .firstTextBaseline) {
                     providerBadge
-                    Text(account.name).font(.headline)
+                    VStack(alignment: .leading, spacing: 2) {
+                        Text(account.name).font(.headline)
+                        Text(windowSubtitle(for: snapshot))
+                            .font(.caption)
+                            .foregroundStyle(.secondary)
+                    }
                     Spacer()
                     VStack(alignment: .trailing, spacing: 2) {
                         Text("\(snapshot.remainingPercent)% left")
@@ -134,7 +143,7 @@ private struct AccountRowView: View {
                 }
                 ProgressView(value: snapshot.usedFraction)
                     .tint(tint(for: snapshot.remainingFraction))
-                Text("\(format(snapshot.used)) of \(format(snapshot.limit)) used")
+                Text(usedText(for: snapshot))
                     .font(.caption)
                     .foregroundStyle(.secondary)
             }
@@ -155,13 +164,27 @@ private struct AccountRowView: View {
         }
     }
 
-    private func format(_ value: Double) -> String {
-        let formatter = NumberFormatter()
-        formatter.numberStyle = .currency
-        let snapshotCurrency = if case let .loaded(snapshot) = state { snapshot.currency } else { "USD" }
-        formatter.currencyCode = snapshotCurrency ?? "USD"
-        formatter.maximumFractionDigits = value < 10 ? 2 : 0
-        return formatter.string(from: NSNumber(value: value)) ?? String(format: "%.2f", value)
+    private func windowSubtitle(for snapshot: UsageSnapshot) -> String {
+        var parts = [account.provider.displayName]
+        if let label = snapshot.label {
+            parts.append(label)
+        }
+        return parts.joined(separator: " · ")
+    }
+
+    private func usedText(for snapshot: UsageSnapshot) -> String {
+        switch snapshot.unit {
+        case .percent:
+            return "\(Int(snapshot.used.rounded()))% of the window used"
+        case let .currency(code):
+            let formatter = NumberFormatter()
+            formatter.numberStyle = .currency
+            formatter.currencyCode = code ?? "USD"
+            formatter.maximumFractionDigits = snapshot.limit < 10 ? 2 : 0
+            let used = formatter.string(from: NSNumber(value: snapshot.used)) ?? ""
+            let limit = formatter.string(from: NSNumber(value: snapshot.limit)) ?? ""
+            return "\(used) of \(limit) used"
+        }
     }
 
     private func resetText(for date: Date?) -> String {
