@@ -13,7 +13,7 @@ Built with SwiftUI (`MenuBarExtra` + a native `Settings` scene), targeting the l
 | OpenAI | Month-to-date spend via the [Admin Costs API](https://platform.openai.com/docs/api-reference/usage) | Admin key (`sk-admin-…`) from platform.openai.com → Org Settings → API Keys (Admin) |
 | Anthropic | Month-to-date spend via the [Cost Report API](https://platform.claude.com/docs/en/manage-claude/usage-cost-api) | Admin key (`sk-ant-admin…`) from the Claude Console → Settings |
 | Mistral (Admin API) | Month-to-date spend + organization spend limit via the [Admin API](https://docs.mistral.ai/admin/admin-api/overview) | Admin API key from backoffice.mistral.ai |
-| Mistral (Vibe) | Your Vibe plan's monthly usage via the console's `vibe-usage` endpoint (`usage_percentage`, `reset_at`) | The Vibe CLI key identifies the account; the usage percentage needs a one-time `console.mistral.ai` session (Cookie header pasted in Settings, stored in the Keychain) |
+| Mistral (Vibe) | Your Vibe plan's monthly usage via the console's `billing.vibeUsage` tRPC endpoint (`usage_percentage`, `reset_at`) | The Vibe CLI key identifies the account; the usage percentage needs a one-time Mistral session (Cookie header pasted in Settings, stored in the Keychain) |
 | OpenRouter | Per-key spending cap and remaining credits via [`/api/v1/key`](https://openrouter.ai/docs/api_reference/limits) | API key (`sk-or-v1-…`) from openrouter.ai → Keys |
 | ChatGPT | Your plan's Codex usage windows (5-hour and weekly) via `chatgpt.com/backend-api/wham/usage` | None — reuses the local Codex CLI login |
 
@@ -28,7 +28,7 @@ How "remaining" is computed:
 
 - **OpenAI / Anthropic** do not expose your budget through the API, so spend is measured against a monthly budget you set in Settings. Resets at the start of the next calendar month.
 - **Mistral (Admin API)** reports the organization spend limit; your Settings budget is used as a fallback if none is configured (the Admin API is currently an enterprise-tier preview, so the app parses its responses defensively).
-- **Mistral (Vibe)** reads the plan's monthly usage percentage from the console's `vibe-usage` endpoint. Mistral only exposes it to a browser session: sign in at [console.mistral.ai](https://console.mistral.ai), open DevTools → Network, reload, pick any request, copy its `Cookie` header, and paste it into the account's "Console cookies" field in Settings (one-time, until the session expires; it is stored in the Keychain). Without it, the row explains exactly that.
+- **Mistral (Vibe)** reads the plan's monthly usage percentage from the console's `billing.vibeUsage` tRPC endpoint — the same call the usage page and CodexBar make (the older `vibe-usage` REST path no longer exists). Mistral only exposes it to a browser session: sign in at [admin.mistral.ai](https://admin.mistral.ai), open DevTools → Network, reload, pick any request, copy its `Cookie` header, and paste it into the account's "Console cookies" field in Settings. Only the `ory_session_*` and `csrftoken` cookies are sent; it is stored in the Keychain and lasts until the session expires.
 - **OpenRouter** uses the key's spending cap when one is set (with its reset schedule), otherwise the prepaid credit balance.
 - **ChatGPT** subscriptions (Plus/Pro) have no official usage API. Like [CodexBar](https://github.com/steipete/CodexBar), the app reads the OAuth token stored by the Codex CLI (`~/.codex/auth.json`) and shows the tighter of the two quota windows. One-time setup:
 

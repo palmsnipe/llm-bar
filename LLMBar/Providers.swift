@@ -6,6 +6,8 @@ enum ProviderError: LocalizedError, Equatable {
     case missingBudget
     case missingLogin
     case missingConsoleSession
+    case incompleteConsoleSession
+    case consoleSessionRejected
     case noUsageData(provider: String)
     case unparsableResponse(provider: String)
     case unexpectedFormat(provider: String, body: String)
@@ -28,7 +30,11 @@ enum ProviderError: LocalizedError, Equatable {
         case .missingLogin:
             return "No local login found. Install the CLI and sign in (codex login, or vibe setup)."
         case .missingConsoleSession:
-            return "Mistral (Vibe): usage needs a console session. Sign in at console.mistral.ai in your browser, copy the Cookie header of any request there, and paste it in Settings."
+            return "Mistral (Vibe): usage needs a console session. Sign in at admin.mistral.ai in your browser, copy the Cookie header of any request there, and paste it in Settings."
+        case .incompleteConsoleSession:
+            return "Mistral (Vibe): the pasted cookies must include an ory_session_* cookie and csrftoken. Copy the full Cookie header of a request to admin.mistral.ai."
+        case .consoleSessionRejected:
+            return "Mistral (Vibe): the console rejected this session. Sign in again at admin.mistral.ai and paste a fresh Cookie header in Settings."
         case let .noUsageData(provider):
             return "\(provider): no usage windows reported (is the plan active?)."
         case let .unparsableResponse(provider):
@@ -329,30 +335,56 @@ enum ProviderClient {
 
     // MARK: - Mistral Vibe (subscription)
 
-    private struct VibeUsageResponse: Decodable {
-        let usagePercentage: Double?
-        let resetAt: String?
+    /// tRPC batch endpoint the console's usage page calls (matches CodexBar's
+    /// current implementation; the old /api/billing/v2/vibe-usage is gone).
+    private static let vibeUsageURL = URL(string: "https://console.mistral.ai/api-ui/trpc/billing.vibeUsage?batch=1&input=%7B%220%22%3A%7B%22json%22%3Anull%2C%22meta%22%3A%7B%22values%22%3A%5B%22undefined%22%5D%2C%22v%22%3A1%7D%7D%7D")!
+
+    private struct VibeTRPCResponse: Decodable {
+        let result: ResultPayload
+        struct ResultPayload: Decodable {
+            let data: DataPayload
+            struct DataPayload: Decodable {
+                let json: VibeJSON
+                struct VibeJSON: Decodable {
+                    let usagePercentage: Double
+                    let resetAt: String?
+                    enum CodingKeys: String, CodingKey {
+                        case usagePercentage = "usage_percentage"
+                        case resetAt = "reset_at"
+                    }
+                }
+            }
+        }
     }
 
     /// The Mistral Vibe CLI stores its API key in $VIBE_HOME/.env as
     /// MISTRAL_API_KEY=..., but the plan's usage percentage is only exposed
-    /// by the console's vibe-usage endpoint, which authenticates with the
-    /// browser session (Cookie header with an `ory_session_*` cookie, plus
-    /// an `x-csrftoken` header derived from its csrftoken cookie). The
-    /// response shape below matches what the console usage page and
-    /// community tools consume: usage_percentage, reset_at, start_date,
-    /// end_date.
+    /// by the console's tRPC endpoint, which authenticates with the browser
+    /// session. Only the csrftoken and ory_session_* cookies are forwarded,
+    /// exactly as the console itself does.
     static func fetchMistralVibe(apiKey: String?, cookieHeader: String?) async throws -> UsageSnapshot {
-        let cookie = cookieHeader?.trimmingCharacters(in: .whitespacesAndNewlines) ?? ""
+        let pasted = cookieHeader?.trimmingCharacters(in: .whitespacesAndNewlines) ?? ""
 
-        if !cookie.isEmpty {
-            var headers = ["Cookie": cookie, "Accept": "application/json"]
-            if let csrf = cookieValue(named: "csrftoken", in: cookie) {
-                headers["x-csrftoken"] = csrf
+        if !pasted.isEmpty {
+            guard let csrf = cookieValue(named: "csrftoken", in: pasted),
+                  let sessionPair = firstCookiePair(startingWith: "ory_session_", in: pasted)
+            else {
+                throw ProviderError.incompleteConsoleSession
             }
-            let data = try await get(URL(string: "https://console.mistral.ai/api/billing/v2/vibe-usage")!,
-                                    headers: headers,
-                                    provider: "Mistral (Vibe)")
+
+            let data: Data
+            do {
+                data = try await get(vibeUsageURL,
+                                     headers: [
+                                         "Accept": "*/*",
+                                         "Cookie": "csrftoken=\(csrf); \(sessionPair)",
+                                         "X-CSRFToken": csrf,
+                                     ],
+                                     provider: "Mistral (Vibe)")
+            } catch let ProviderError.http(status, _, _) where status == 401 || status == 403 {
+                throw ProviderError.consoleSessionRejected
+            }
+
             if let snapshot = vibeUsageSnapshot(from: data) {
                 return snapshot
             }
@@ -370,17 +402,18 @@ enum ProviderClient {
     }
 
     private static func vibeUsageSnapshot(from data: Data) -> UsageSnapshot? {
-        let decoder = JSONDecoder()
-        decoder.keyDecodingStrategy = .convertFromSnakeCase
-        guard let decoded = try? decoder.decode(VibeUsageResponse.self, from: data) else {
+        guard let batch = try? JSONDecoder().decode([VibeTRPCResponse].self, from: data),
+              let json = batch.first?.result.data.json,
+              json.usagePercentage.isFinite,
+              (0...100).contains(json.usagePercentage)
+        else {
             return nil
         }
-        guard let percentage = decoded.usagePercentage else { return nil }
 
         return UsageSnapshot(
-            used: min(max(percentage, 0), 100),
+            used: json.usagePercentage,
             limit: 100,
-            resetDate: decoded.resetAt.flatMap(iso8601Date),
+            resetDate: json.resetAt.flatMap(iso8601Date),
             unit: .percent,
             label: "monthly plan"
         )
@@ -402,6 +435,16 @@ enum ProviderClient {
                   parts[0].trimmingCharacters(in: .whitespaces) == name
             else { continue }
             return parts[1].trimmingCharacters(in: .whitespaces)
+        }
+        return nil
+    }
+
+    private static func firstCookiePair(startingWith prefix: String, in cookieHeader: String) -> String? {
+        for pair in cookieHeader.split(separator: ";") {
+            let trimmed = pair.trimmingCharacters(in: .whitespaces)
+            if trimmed.hasPrefix(prefix), trimmed.contains("=") {
+                return trimmed
+            }
         }
         return nil
     }

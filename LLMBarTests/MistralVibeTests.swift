@@ -8,27 +8,30 @@ struct MistralVibeTests {
         Account(name: "Vibe", provider: .mistralVibe, enabled: true)
     }
 
-    /// The console vibe-usage endpoint: a Cookie header carrying the
-    /// ory_session + csrftoken cookies, answered with usage_percentage.
+    private let trPCBody = """
+    [{"result":{"data":{"json":{"usage_percentage":40.0,
+    "reset_at":"2026-10-01T00:00:00Z","payg_enabled":false}}}}]
+    """
+
+    /// The console tRPC endpoint: only csrftoken and ory_session_* cookies
+    /// are forwarded, with the X-CSRFToken header derived from csrftoken.
     @Test func monthlyPercentageWithConsoleCookies() async throws {
         Fixtures.activate()
-        Fixtures.route("/api/billing/v2/vibe-usage") { request in
+        Fixtures.route("/api-ui/trpc/billing.vibeUsage") { request in
             #expect(request.url!.host == "console.mistral.ai")
-            #expect(request.value(forHTTPHeaderField: "Cookie")?.contains("ory_session_test") == true)
-            #expect(request.value(forHTTPHeaderField: "x-csrftoken") == "csrf-token-1")
-            return Fixtures.ok("""
-            {"usage_percentage":40.0,
-             "reset_at":"2026-10-01T00:00:00Z",
-             "start_date":"2026-09-01T00:00:00Z",
-             "end_date":"2026-10-01T00:00:00Z",
-             "payg_enabled":false}
-            """)
+            #expect(request.value(forHTTPHeaderField: "Accept") == "*/*")
+            let cookie = request.value(forHTTPHeaderField: "Cookie") ?? ""
+            #expect(cookie.contains("ory_session_admin=abc"))
+            #expect(cookie.contains("csrftoken=csrf-token-1"))
+            #expect(!cookie.contains("other=x"))
+            #expect(request.value(forHTTPHeaderField: "X-CSRFToken") == "csrf-token-1")
+            return Fixtures.ok(trPCBody)
         }
 
         let snapshot = try await ProviderClient.fetch(
             account: account(),
             apiKey: nil,
-            consoleCookies: "ory_session_test=abc; csrftoken=csrf-token-1; other=x")
+            consoleCookies: "ory_session_admin=abc; csrftoken=csrf-token-1; other=x")
 
         #expect(snapshot.used == 40)
         #expect(snapshot.limit == 100)
@@ -41,27 +44,35 @@ struct MistralVibeTests {
 
     @Test func resetWithFractionalSecondsIsParsed() async throws {
         Fixtures.activate()
-        Fixtures.route("/api/billing/v2/vibe-usage") { _ in
-            Fixtures.ok(#"{"usage_percentage":10.0,"reset_at":"2026-10-01T00:00:00.123Z"}"#)
+        Fixtures.route("/api-ui/trpc/billing.vibeUsage") { _ in
+            Fixtures.ok(#"[{"result":{"data":{"json":{"usage_percentage":10.0,"reset_at":"2026-10-01T00:00:00.123Z"}}}}]"#)
         }
 
         let snapshot = try await ProviderClient.fetch(
-            account: account(), apiKey: nil, consoleCookies: "ory_session_test=abc")
+            account: account(), apiKey: nil, consoleCookies: "ory_session_admin=abc; csrftoken=t")
         #expect(snapshot.used == 10)
         #expect(snapshot.resetDate != nil)
     }
 
-    @Test func cookieWithoutCSRFTokenOmitsHeader() async throws {
-        Fixtures.activate()
-        Fixtures.route("/api/billing/v2/vibe-usage") { request in
-            #expect(request.value(forHTTPHeaderField: "x-csrftoken") == nil)
-            return Fixtures.ok(#"{"usage_percentage":0.0}"#)
+    @Test func cookiesWithoutSessionOrCSRFAreRejected() async {
+        await #expect(throws: ProviderError.incompleteConsoleSession) {
+            _ = try await ProviderClient.fetch(
+                account: account(), apiKey: nil, consoleCookies: "csrftoken=only")
         }
+        await #expect(throws: ProviderError.incompleteConsoleSession) {
+            _ = try await ProviderClient.fetch(
+                account: account(), apiKey: nil, consoleCookies: "ory_session_admin=abc")
+        }
+    }
 
-        let snapshot = try await ProviderClient.fetch(
-            account: account(), apiKey: nil, consoleCookies: "ory_session_test=abc")
-        #expect(snapshot.used == 0)
-        #expect(snapshot.remainingPercent == 100)
+    @Test func rejectedSessionSurfacesActionableError() async {
+        Fixtures.activate()
+        Fixtures.route("/api-ui/trpc/billing.vibeUsage") { _ in (401, #"{"detail":"Unauthorized"}"#) }
+
+        await #expect(throws: ProviderError.consoleSessionRejected) {
+            _ = try await ProviderClient.fetch(
+                account: account(), apiKey: nil, consoleCookies: "ory_session_admin=abc; csrftoken=old")
+        }
     }
 
     /// Without a console session, a valid API key still validates the
@@ -104,14 +115,14 @@ struct MistralVibeTests {
 
     @Test func unrecognizedResponseSurfacesBodySnippet() async {
         Fixtures.activate()
-        Fixtures.route("/api/billing/v2/vibe-usage") { _ in
-            Fixtures.ok(#"{"data":{"status":"no_usage_reported"}}"#)
+        Fixtures.route("/api-ui/trpc/billing.vibeUsage") { _ in
+            Fixtures.ok(#"{"error":"something_changed"}"#)
         }
 
         do {
             _ = try await ProviderClient.fetch(account: account(),
                                                apiKey: nil,
-                                               consoleCookies: "ory_session_test=abc")
+                                               consoleCookies: "ory_session_admin=abc; csrftoken=t")
             Issue.record("expected an error")
         } catch let error as ProviderError {
             guard case let .unexpectedFormat(provider, body) = error else {
@@ -119,7 +130,7 @@ struct MistralVibeTests {
                 return
             }
             #expect(provider == "Mistral (Vibe)")
-            #expect(body.contains("no_usage_reported"))
+            #expect(body.contains("something_changed"))
         } catch {
             Issue.record("unexpected error type: \(error)")
         }
