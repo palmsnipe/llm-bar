@@ -65,6 +65,35 @@ struct MistralVibeTests {
         }
     }
 
+    /// Users often paste DevTools' cookie table (name, value, domain, expiry,
+    /// size, flags, SameSite) instead of a Cookie request header; both work.
+    @Test func devToolsCookieTablePasteIsAccepted() async throws {
+        Fixtures.activate()
+        Fixtures.route("/api-ui/trpc/billing.vibeUsage") { request in
+            let cookie = request.value(forHTTPHeaderField: "Cookie") ?? ""
+            #expect(cookie.contains("ory_session_admin=dummy+value=="))
+            #expect(cookie.contains("csrftoken=token-1"))
+            #expect(!cookie.contains("admin.mistral.ai"))
+            #expect(!cookie.contains("2027-06-30"))
+            return Fixtures.ok(trPCBody)
+        }
+
+        let tablePaste = [
+            "csrf_token_abc123\tdummy-not-used\t.mistral.ai\t/\t2027-06-30, 9:32:57 AM\t119 B\t\u{2713}\t\u{2713}\tLax",
+            "csrftoken\ttoken-1\tadmin.mistral.ai\t/\tSession\t41 B\t\u{2713}\t\tStrict",
+            "ory_session_admin\t\"dummy+value==\"\t.mistral.ai\t/\t2026-12-24, 4:43:53 PM\t458 B\t\u{2713}\t\u{2713}\tLax",
+        ].joined(separator: "\n")
+
+        let snapshot = try await ProviderClient.fetch(
+            account: account(), apiKey: nil, consoleCookies: tablePaste)
+        #expect(snapshot.used == 40)
+    }
+
+    @Test func headerFormatIsStillAccepted() {
+        let normalized = ProviderClient.normalizeCookieHeader("ory_session_admin=abc; csrftoken=t; other=x")
+        #expect(normalized == "ory_session_admin=abc; csrftoken=t; other=x")
+    }
+
     @Test func rejectedSessionSurfacesActionableError() async {
         Fixtures.activate()
         Fixtures.route("/api-ui/trpc/billing.vibeUsage") { _ in (401, #"{"detail":"Unauthorized"}"#) }

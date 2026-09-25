@@ -205,7 +205,7 @@ struct AccountEditor: View {
     private var keyFooter: String {
         if provider == .mistralVibe {
             let stored = !isNew && model.consoleCookies(for: account) != nil
-            let instructions = "In Safari or Chrome, sign in at admin.mistral.ai, open the DevTools Network tab, reload, pick any request and copy its Cookie header. It must contain ory_session_… and csrftoken=…."
+            let instructions = "Sign in at admin.mistral.ai, then either copy a request's Cookie header (DevTools → Network), or the ory_session_* and csrftoken rows from DevTools → Application → Cookies — both paste formats work."
             return stored
                 ? "A console session is stored in the Keychain. \(instructions) Paste a new one only to replace it."
                 : instructions

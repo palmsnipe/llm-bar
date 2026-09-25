@@ -363,7 +363,7 @@ enum ProviderClient {
     /// session. Only the csrftoken and ory_session_* cookies are forwarded,
     /// exactly as the console itself does.
     static func fetchMistralVibe(apiKey: String?, cookieHeader: String?) async throws -> UsageSnapshot {
-        let pasted = cookieHeader?.trimmingCharacters(in: .whitespacesAndNewlines) ?? ""
+        let pasted = normalizeCookieHeader(cookieHeader ?? "")
 
         if !pasted.isEmpty {
             guard let csrf = cookieValue(named: "csrftoken", in: pasted),
@@ -426,6 +426,33 @@ enum ProviderClient {
         let fractional = ISO8601DateFormatter()
         fractional.formatOptions = [.withInternetDateTime, .withFractionalSeconds]
         return fractional.date(from: string)
+    }
+
+    /// Normalizes whatever the user could copy: either a `Cookie:` request
+    /// header ("a=1; b=2") or DevTools' cookie-table rows
+    /// ("name<TAB>value<TAB>domain<TAB>…").
+    static func normalizeCookieHeader(_ pasted: String) -> String {
+        var pairs: [String] = []
+
+        for line in pasted.split(whereSeparator: \.isNewline) {
+            let fields = line.split(separator: "\t", omittingEmptySubsequences: false)
+            if fields.count >= 2 {
+                let name = fields[0].trimmingCharacters(in: .whitespaces)
+                    .trimmingCharacters(in: CharacterSet(charactersIn: "\""))
+                let value = fields[1].trimmingCharacters(in: .whitespaces)
+                    .trimmingCharacters(in: CharacterSet(charactersIn: "\""))
+                if !name.isEmpty, !value.isEmpty, !name.contains(" ") {
+                    pairs.append("\(name)=\(value)")
+                    continue
+                }
+            }
+            pairs.append(contentsOf: line.split(separator: ";")
+                .map { $0.trimmingCharacters(in: .whitespaces) })
+        }
+
+        return pairs
+            .filter { $0.contains("=") && !$0.hasPrefix("=") }
+            .joined(separator: "; ")
     }
 
     private static func cookieValue(named name: String, in cookieHeader: String) -> String? {
