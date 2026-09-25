@@ -110,6 +110,7 @@ struct AccountEditor: View {
     @State private var provider: ProviderKind
     @State private var monthlyBudget: String
     @State private var apiKey: String
+    @State private var consoleCookies: String
     @State private var enabled: Bool
 
     init(account: Account, isNew: Bool) {
@@ -119,6 +120,7 @@ struct AccountEditor: View {
         _provider = State(initialValue: account.provider)
         _monthlyBudget = State(initialValue: account.monthlyBudget.map { String(format: "%.0f", $0) } ?? "")
         _apiKey = State(initialValue: "")
+        _consoleCookies = State(initialValue: "")
         _enabled = State(initialValue: account.enabled)
     }
 
@@ -141,6 +143,10 @@ struct AccountEditor: View {
                 Section {
                     if provider.requiresAPIKey {
                         SecureField("API key", text: $apiKey, prompt: placeholderKey)
+                    }
+                    if provider == .mistralVibe {
+                        SecureField("Console cookies", text: $consoleCookies,
+                                    prompt: Text("ory_session_…; csrftoken=…"))
                     }
                     Text(provider.helpText)
                         .font(.caption)
@@ -197,11 +203,15 @@ struct AccountEditor: View {
     }
 
     private var keyFooter: String {
+        if provider == .mistralVibe {
+            let stored = !isNew && model.consoleCookies(for: account) != nil
+            let instructions = "In Safari or Chrome, sign in at console.mistral.ai, open the DevTools Network tab, reload, pick any request and copy its Cookie header."
+            return stored
+                ? "A console session is stored in the Keychain. \(instructions) Paste a new one only to replace it."
+                : instructions
+        }
         if provider == .chatgpt {
             return "Usage is read from the login created by the Codex CLI (codex login). Nothing to paste."
-        }
-        if provider == .mistralVibe {
-            return "Usage is read with the key stored by the Mistral Vibe CLI (~/.vibe/.env). Nothing to paste."
         }
         if !isNew, model.apiKey(for: account) != nil {
             return "A key is stored in the Keychain. Enter a new one only to replace it."
@@ -238,7 +248,9 @@ struct AccountEditor: View {
         if isNew {
             model.addAccount(final, apiKey: apiKey)
         } else {
-            model.updateAccount(final, apiKey: apiKey.isEmpty ? nil : apiKey)
+            model.updateAccount(final,
+                                apiKey: apiKey.isEmpty ? nil : apiKey,
+                                consoleCookies: consoleCookies.isEmpty ? nil : consoleCookies)
         }
         dismiss()
     }

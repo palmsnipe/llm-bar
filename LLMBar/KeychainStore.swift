@@ -1,17 +1,46 @@
 import Foundation
 import Security
 
-/// Stores API keys in the macOS Keychain. Each key is a generic password
-/// item in the "LLMBar" service, named by account UUID.
+/// Stores API keys and console session cookies in the macOS Keychain.
+/// Each item is a generic password in the "LLMBar" service, named by
+/// account UUID plus a suffix.
 enum KeychainStore {
     private static let service = "com.cyril.llmbar"
 
+    private static func accountName(for accountID: UUID, suffix: String) -> String {
+        accountID.uuidString + suffix
+    }
+
     static func saveKey(_ key: String, for accountID: UUID) {
-        let data = Data(key.utf8)
+        save(key, name: accountName(for: accountID, suffix: ""))
+    }
+
+    static func readKey(for accountID: UUID) -> String? {
+        read(name: accountName(for: accountID, suffix: ""))
+    }
+
+    static func deleteKey(for accountID: UUID) {
+        delete(name: accountName(for: accountID, suffix: ""))
+    }
+
+    static func saveConsoleCookies(_ cookies: String, for accountID: UUID) {
+        save(cookies, name: accountName(for: accountID, suffix: "-console-cookies"))
+    }
+
+    static func readConsoleCookies(for accountID: UUID) -> String? {
+        read(name: accountName(for: accountID, suffix: "-console-cookies"))
+    }
+
+    static func deleteConsoleCookies(for accountID: UUID) {
+        delete(name: accountName(for: accountID, suffix: "-console-cookies"))
+    }
+
+    private static func save(_ value: String, name: String) {
+        let data = Data(value.utf8)
         let query: [String: Any] = [
             kSecClass as String: kSecClassGenericPassword,
             kSecAttrService as String: service,
-            kSecAttrAccount as String: accountID.uuidString,
+            kSecAttrAccount as String: name,
         ]
 
         let attributes: [String: Any] = [kSecValueData as String: data]
@@ -23,11 +52,11 @@ enum KeychainStore {
         }
     }
 
-    static func readKey(for accountID: UUID) -> String? {
+    private static func read(name: String) -> String? {
         let query: [String: Any] = [
             kSecClass as String: kSecClassGenericPassword,
             kSecAttrService as String: service,
-            kSecAttrAccount as String: accountID.uuidString,
+            kSecAttrAccount as String: name,
             kSecReturnData as String: true,
             kSecMatchLimit as String: kSecMatchLimitOne,
         ]
@@ -38,11 +67,11 @@ enum KeychainStore {
         return String(data: data, encoding: .utf8)
     }
 
-    static func deleteKey(for accountID: UUID) {
+    private static func delete(name: String) {
         let query: [String: Any] = [
             kSecClass as String: kSecClassGenericPassword,
             kSecAttrService as String: service,
-            kSecAttrAccount as String: accountID.uuidString,
+            kSecAttrAccount as String: name,
         ]
         SecItemDelete(query as CFDictionary)
     }

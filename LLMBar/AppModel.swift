@@ -86,9 +86,12 @@ final class AppModel {
         refresh()
     }
 
-    func updateAccount(_ account: Account, apiKey: String?) {
+    func updateAccount(_ account: Account, apiKey: String?, consoleCookies: String? = nil) {
         if let apiKey, !apiKey.isEmpty {
             KeychainStore.saveKey(apiKey, for: account.id)
+        }
+        if let consoleCookies, !consoleCookies.isEmpty {
+            KeychainStore.saveConsoleCookies(consoleCookies, for: account.id)
         }
         guard let index = accounts.firstIndex(where: { $0.id == account.id }) else { return }
         accounts[index] = account
@@ -99,6 +102,7 @@ final class AppModel {
         accounts.removeAll { $0.id == account.id }
         states[account.id] = nil
         KeychainStore.deleteKey(for: account.id)
+        KeychainStore.deleteConsoleCookies(for: account.id)
         if account.autoDetected == true {
             var dismissed = Set(defaults.stringArray(forKey: Self.dismissedKey) ?? [])
             dismissed.insert(account.provider.rawValue)
@@ -112,6 +116,10 @@ final class AppModel {
 
     func apiKey(for account: Account) -> String? {
         KeychainStore.readKey(for: account.id)
+    }
+
+    func consoleCookies(for account: Account) -> String? {
+        KeychainStore.readConsoleCookies(for: account.id)
     }
 
     // MARK: - Refresh
@@ -135,9 +143,12 @@ final class AppModel {
             let results = await withTaskGroup(of: (UUID, Result<UsageSnapshot, Error>).self) { group in
                 for account in enabled {
                     let apiKey = self?.apiKey(for: account) ?? KeychainStore.readKey(for: account.id)
+                    let consoleCookies = self?.consoleCookies(for: account)
+                        ?? KeychainStore.readConsoleCookies(for: account.id)
                     group.addTask {
                         do {
-                            let snapshot = try await ProviderClient.fetch(account: account, apiKey: apiKey)
+                            let snapshot = try await ProviderClient.fetch(
+                                account: account, apiKey: apiKey, consoleCookies: consoleCookies)
                             return (account.id, .success(snapshot))
                         } catch {
                             return (account.id, .failure(error))

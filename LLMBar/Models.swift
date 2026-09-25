@@ -51,7 +51,7 @@ enum ProviderKind: String, Codable, CaseIterable, Identifiable {
         case .mistral:
             "Uses the Mistral Admin API to read month-to-date spend and the organization spend limit."
         case .mistralVibe:
-            "Reads your Vibe plan's monthly usage with the API key stored by the Mistral Vibe CLI (~/.vibe/.env). No key needed."
+            "Reads your Vibe plan's monthly usage from the Mistral console. The Vibe CLI's key (~/.vibe/.env) identifies the account; the usage percentage itself needs a one-time console.mistral.ai session pasted below."
         case .openrouter:
             "Reads the spending cap and remaining credits of your OpenRouter API key."
         case .chatgpt:

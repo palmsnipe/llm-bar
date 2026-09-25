@@ -5,6 +5,7 @@ enum ProviderError: LocalizedError, Equatable {
     case missingKey
     case missingBudget
     case missingLogin
+    case missingConsoleSession
     case noUsageData(provider: String)
     case unparsableResponse(provider: String)
     case unexpectedFormat(provider: String, body: String)
@@ -26,6 +27,8 @@ enum ProviderError: LocalizedError, Equatable {
             return "No monthly budget set. Add one in Settings."
         case .missingLogin:
             return "No local login found. Install the CLI and sign in (codex login, or vibe setup)."
+        case .missingConsoleSession:
+            return "Mistral (Vibe): usage needs a console session. Sign in at console.mistral.ai in your browser, copy the Cookie header of any request there, and paste it in Settings."
         case let .noUsageData(provider):
             return "\(provider): no usage windows reported (is the plan active?)."
         case let .unparsableResponse(provider):
@@ -64,13 +67,14 @@ enum ProviderClient {
         return data
     }
 
-    static func fetch(account: Account, apiKey: String?) async throws -> UsageSnapshot {
+    static func fetch(account: Account, apiKey: String?, consoleCookies: String? = nil) async throws -> UsageSnapshot {
         switch account.provider {
         case .openai: return try await fetchOpenAI(apiKey: apiKey, budget: account.monthlyBudget)
         case .anthropic: return try await fetchAnthropic(apiKey: apiKey, budget: account.monthlyBudget)
         case .mistral: return try await fetchMistral(apiKey: apiKey, budget: account.monthlyBudget)
         case .mistralVibe:
-            return try await fetchMistralVibe(apiKey: apiKey ?? mistralVibeAPIKey())
+            return try await fetchMistralVibe(apiKey: apiKey ?? mistralVibeAPIKey(),
+                                             cookieHeader: consoleCookies)
         case .openrouter: return try await fetchOpenRouter(apiKey: apiKey)
         case .chatgpt: return try await fetchChatGPT()
         }
@@ -325,66 +329,81 @@ enum ProviderClient {
 
     // MARK: - Mistral Vibe (subscription)
 
-    /// The Mistral Vibe CLI stores its API key in $VIBE_HOME/.env as
-    /// MISTRAL_API_KEY=... The Vibe plan's monthly quota is read from the
-    /// console endpoints the CLI itself uses (whoami) plus the usage page's
-    /// billing endpoint. Both are undocumented, so responses are searched
-    /// structurally for a percentage and failures carry the raw body.
-    static func fetchMistralVibe(apiKey: String?) async throws -> UsageSnapshot {
-        guard let apiKey, !apiKey.isEmpty else { throw ProviderError.missingLogin }
-        let headers = ["Authorization": "Bearer \(apiKey)"]
-
-        let whoami = try await get(URL(string: "https://console.mistral.ai/api/vibe/whoami")!,
-                                   headers: headers,
-                                   provider: "Mistral (Vibe)")
-        if let snapshot = vibePercentageSnapshot(from: whoami) {
-            return snapshot
-        }
-
-        if let usage = try? await get(URL(string: "https://console.mistral.ai/api/billing/v2/vibe-usage")!,
-                                      headers: headers,
-                                      provider: "Mistral (Vibe)"),
-           let snapshot = vibePercentageSnapshot(from: usage) {
-            return snapshot
-        }
-
-        throw ProviderError.unexpectedFormat(provider: "Mistral (Vibe)",
-                                             body: bodySnippet(whoami))
+    private struct VibeUsageResponse: Decodable {
+        let usagePercentage: Double?
+        let resetAt: String?
     }
 
-    /// Finds a 0-100 percentage under any key containing "percent" and
-    /// builds a monthly-quota snapshot from it.
-    private static func vibePercentageSnapshot(from data: Data) -> UsageSnapshot? {
-        guard let json = try? JSONSerialization.jsonObject(with: data) else { return nil }
+    /// The Mistral Vibe CLI stores its API key in $VIBE_HOME/.env as
+    /// MISTRAL_API_KEY=..., but the plan's usage percentage is only exposed
+    /// by the console's vibe-usage endpoint, which authenticates with the
+    /// browser session (Cookie header with an `ory_session_*` cookie, plus
+    /// an `x-csrftoken` header derived from its csrftoken cookie). The
+    /// response shape below matches what the console usage page and
+    /// community tools consume: usage_percentage, reset_at, start_date,
+    /// end_date.
+    static func fetchMistralVibe(apiKey: String?, cookieHeader: String?) async throws -> UsageSnapshot {
+        let cookie = cookieHeader?.trimmingCharacters(in: .whitespacesAndNewlines) ?? ""
 
-        var percent: Double?
-        func walk(_ node: Any) {
-            if let dict = node as? [String: Any] {
-                for (key, value) in dict {
-                    // JSONSerialization produces NSNumber for both numbers and
-                    // booleans, and Bool bridges to Double, so exclude bools.
-                    if key.lowercased().contains("percent"), value is Bool == false,
-                       let number = value as? Double, (0...100).contains(number) {
-                        percent = number
-                    } else {
-                        walk(value)
-                    }
-                }
-            } else if let array = node as? [Any] {
-                for element in array { walk(element) }
+        if !cookie.isEmpty {
+            var headers = ["Cookie": cookie, "Accept": "application/json"]
+            if let csrf = cookieValue(named: "csrftoken", in: cookie) {
+                headers["x-csrftoken"] = csrf
             }
+            let data = try await get(URL(string: "https://console.mistral.ai/api/billing/v2/vibe-usage")!,
+                                    headers: headers,
+                                    provider: "Mistral (Vibe)")
+            if let snapshot = vibeUsageSnapshot(from: data) {
+                return snapshot
+            }
+            throw ProviderError.unexpectedFormat(provider: "Mistral (Vibe)",
+                                                 body: bodySnippet(data))
         }
-        walk(json)
 
-        guard var percent else { return nil }
-        percent = min(max(percent, 0), 100)
+        // Without a console session the API key can validate the account and
+        // read plan info, but no usage percentage is reachable with it.
+        guard let apiKey, !apiKey.isEmpty else { throw ProviderError.missingLogin }
+        _ = try await get(URL(string: "https://console.mistral.ai/api/vibe/whoami")!,
+                          headers: ["Authorization": "Bearer \(apiKey)"],
+                          provider: "Mistral (Vibe)")
+        throw ProviderError.missingConsoleSession
+    }
+
+    private static func vibeUsageSnapshot(from data: Data) -> UsageSnapshot? {
+        let decoder = JSONDecoder()
+        decoder.keyDecodingStrategy = .convertFromSnakeCase
+        guard let decoded = try? decoder.decode(VibeUsageResponse.self, from: data) else {
+            return nil
+        }
+        guard let percentage = decoded.usagePercentage else { return nil }
+
         return UsageSnapshot(
-            used: percent,
+            used: min(max(percentage, 0), 100),
             limit: 100,
-            resetDate: nextMonthStart(),
+            resetDate: decoded.resetAt.flatMap(iso8601Date),
             unit: .percent,
             label: "monthly plan"
         )
+    }
+
+    private static func iso8601Date(_ string: String) -> Date? {
+        if let date = ISO8601DateFormatter().date(from: string) {
+            return date
+        }
+        let fractional = ISO8601DateFormatter()
+        fractional.formatOptions = [.withInternetDateTime, .withFractionalSeconds]
+        return fractional.date(from: string)
+    }
+
+    private static func cookieValue(named name: String, in cookieHeader: String) -> String? {
+        for pair in cookieHeader.split(separator: ";") {
+            let parts = pair.split(separator: "=", maxSplits: 1)
+            guard parts.count == 2,
+                  parts[0].trimmingCharacters(in: .whitespaces) == name
+            else { continue }
+            return parts[1].trimmingCharacters(in: .whitespaces)
+        }
+        return nil
     }
 
     /// Reads MISTRAL_API_KEY from the Vibe CLI's dotenv file.
