@@ -1,0 +1,110 @@
+{
+  "default-configuration": "Debug",
+  "configurations": [
+    "Debug",
+    "Release"
+  ],
+  "localizations": {
+    "development": "en",
+    "supported": [
+      "Base"
+    ]
+  },
+  "files": [
+    {
+      "kind": "group",
+      "path": "LLMBar",
+      "children": [
+        {
+          "path": "AppModel.swift",
+          "target-membership": [
+            "LLMBar/compile-sources"
+          ]
+        },
+        {
+          "path": "KeychainStore.swift",
+          "target-membership": [
+            "LLMBar/compile-sources"
+          ]
+        },
+        {
+          "path": "LLMBarApp.swift",
+          "target-membership": [
+            "LLMBar/compile-sources"
+          ]
+        },
+        {
+          "path": "MenuContentView.swift",
+          "target-membership": [
+            "LLMBar/compile-sources"
+          ]
+        },
+        {
+          "path": "Models.swift",
+          "target-membership": [
+            "LLMBar/compile-sources"
+          ]
+        },
+        {
+          "path": "Providers.swift",
+          "target-membership": [
+            "LLMBar/compile-sources"
+          ]
+        },
+        {
+          "path": "SettingsView.swift",
+          "target-membership": [
+            "LLMBar/compile-sources"
+          ]
+        },
+        {
+          "path": "Info.plist"
+        }
+      ]
+    },
+    {
+      "kind": "group",
+      "name": "Products",
+      "children": [
+        {
+          "path": "<PRODUCTS>/LLMBar.app",
+          "id": "9AE9154F0B7A4E3DA3F1C001",
+          "index": false
+        }
+      ]
+    }
+  ],
+  "targets": [
+    {
+      "name": "LLMBar",
+      "id": "9AE9154F0B7A4E3DA3F1B001",
+      "product": "Products/LLMBar.app",
+      "product-type": "application",
+      "build-phases": [
+        "compile-sources"
+      ],
+      "build-settings": {
+        "PRODUCT_BUNDLE_IDENTIFIER": "com.cyril.llmbar",
+        "PRODUCT_NAME": "LLMBar",
+        "SDKROOT": "macosx",
+        "SWIFT_VERSION": "6.0",
+        "MACOSX_DEPLOYMENT_TARGET": "27.0",
+        "INFOPLIST_FILE": "LLMBar/Info.plist",
+        "GENERATE_INFOPLIST_FILE": "NO",
+        "SUPPORTED_PLATFORMS": "macosx",
+        "COMBINE_HIDPI_IMAGES": "YES",
+        "DEVELOPMENT_ASSET_PATHS": "",
+        "ENABLE_HARDENED_RUNTIME": "YES"
+      }
+    }
+  ],
+  "build-settings": {
+    "DEBUG_INFORMATION_FORMAT[config=Debug]": "dwarf",
+    "DEBUG_INFORMATION_FORMAT[config=Release]": "dwarf-with-dsym",
+    "SWIFT_OPTIMIZATION_LEVEL[config=Debug]": "-Onone",
+    "SWIFT_OPTIMIZATION_LEVEL[config=Release]": "-O",
+    "ALWAYS_SEARCH_USER_PATHS": "NO",
+    "CLANG_ENABLE_MODULES": "YES"
+  },
+  "last-upgrade": "27.0"
+}

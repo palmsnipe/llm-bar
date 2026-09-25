@@ -1,0 +1,327 @@
+import Foundation
+
+enum ProviderError: LocalizedError {
+    case http(status: Int, provider: String, body: String)
+    case missingKey
+    case missingBudget
+    case unparsableResponse(provider: String)
+
+    var errorDescription: String? {
+        switch self {
+        case let .http(status, provider, body):
+            let hint: String
+            switch status {
+            case 401: hint = "The API key is missing, invalid, or expired."
+            case 403: hint = "The key lacks the required permissions (an admin key is needed for usage endpoints)."
+            case 404: hint = "The usage endpoint was not found for this account."
+            default: hint = body
+            }
+            return "\(provider): HTTP \(status). \(hint)"
+        case .missingKey:
+            return "No API key set. Add one in Settings."
+        case .missingBudget:
+            return "No monthly budget set. Add one in Settings."
+        case let .unparsableResponse(provider):
+            return "\(provider): unexpected response format."
+        }
+    }
+}
+
+/// One client per provider. All calls are plain HTTPS GETs with an API key;
+/// responses are decoded with tolerant, minimal schemas.
+enum ProviderClient {
+    static let urlSession = URLSession(configuration: {
+        let configuration = URLSessionConfiguration.ephemeral
+        configuration.timeoutIntervalForRequest = 20
+        return configuration
+    }())
+
+    private static func get(_ url: URL, headers: [String: String], provider: String) async throws -> Data {
+        var request = URLRequest(url: url)
+        for (name, value) in headers {
+            request.setValue(value, forHTTPHeaderField: name)
+        }
+        let (data, response) = try await urlSession.data(for: request)
+        guard let http = response as? HTTPURLResponse else {
+            throw ProviderError.unparsableResponse(provider: provider)
+        }
+        guard (200..<300).contains(http.statusCode) else {
+            let body = String(data: data.prefix(200), encoding: .utf8)?
+                .trimmingCharacters(in: .whitespacesAndNewlines) ?? ""
+            throw ProviderError.http(status: http.statusCode, provider: provider, body: body)
+        }
+        return data
+    }
+
+    static func fetch(account: Account, apiKey: String?) async throws -> UsageSnapshot {
+        switch account.provider {
+        case .openai: return try await fetchOpenAI(apiKey: apiKey, budget: account.monthlyBudget)
+        case .anthropic: return try await fetchAnthropic(apiKey: apiKey, budget: account.monthlyBudget)
+        case .mistral: return try await fetchMistral(apiKey: apiKey, budget: account.monthlyBudget)
+        case .openrouter: return try await fetchOpenRouter(apiKey: apiKey)
+        }
+    }
+
+    // MARK: - OpenAI
+
+    private struct OpenAICosts: Decodable {
+        struct Bucket: Decodable {
+            struct Result: Decodable {
+                struct Amount: Decodable {
+                    let value: Double?
+                    let currency: String?
+                }
+                let amount: Amount?
+            }
+            let results: [Result]
+        }
+        let data: [Bucket]
+    }
+
+    /// Month-to-date spend from the Admin Costs API, against a user-set budget.
+    static func fetchOpenAI(apiKey: String?, budget: Double?) async throws -> UsageSnapshot {
+        guard let apiKey, !apiKey.isEmpty else { throw ProviderError.missingKey }
+        guard let budget, budget > 0 else { throw ProviderError.missingBudget }
+
+        let (start, now) = monthToDateRange()
+        var components = URLComponents(url: URL(string: "https://api.openai.com/v1/organization/costs")!,
+                                        resolvingAgainstBaseURL: false)!
+        components.queryItems = [
+            URLQueryItem(name: "start_time", value: String(Int(start.timeIntervalSince1970))),
+            URLQueryItem(name: "end_time", value: String(Int(now.timeIntervalSince1970 + 60))),
+            URLQueryItem(name: "bucket_width", value: "1d"),
+            URLQueryItem(name: "limit", value: "31"),
+        ]
+
+        let data = try await get(components.url!,
+                                 headers: ["Authorization": "Bearer \(apiKey)"],
+                                 provider: "OpenAI")
+        let decoded = try JSONDecoder().decode(OpenAICosts.self, from: data)
+        let spend = decoded.data.reduce(0.0) { sum, bucket in
+            sum + bucket.results.reduce(0.0) { $0 + ($1.amount?.value ?? 0) }
+        }
+
+        return UsageSnapshot(
+            used: spend,
+            limit: budget,
+            resetDate: nextMonthStart(),
+            currency: decoded.data.first?.results.first?.amount?.currency ?? "USD"
+        )
+    }
+
+    // MARK: - Anthropic
+
+    private struct AnthropicCostReport: Decodable {
+        struct Item: Decodable {
+            let spend: Double?
+        }
+        let hasMore: Bool?
+        let data: [Item]
+    }
+
+    static func fetchAnthropic(apiKey: String?, budget: Double?) async throws -> UsageSnapshot {
+        guard let apiKey, !apiKey.isEmpty else { throw ProviderError.missingKey }
+        guard let budget, budget > 0 else { throw ProviderError.missingBudget }
+
+        let (start, now) = monthToDateRange()
+        let formatter = ISO8601DateFormatter()
+        var components = URLComponents(url: URL(string: "https://api.anthropic.com/v1/organizations/cost_report")!,
+                                        resolvingAgainstBaseURL: false)!
+        components.queryItems = [
+            URLQueryItem(name: "starting_at", value: formatter.string(from: start)),
+            URLQueryItem(name: "ending_at", value: formatter.string(from: now)),
+            URLQueryItem(name: "limit", value: "100"),
+        ]
+
+        let data = try await get(components.url!,
+                                 headers: [
+                                     "x-api-key": apiKey,
+                                     "anthropic-version": "2023-06-01",
+                                 ],
+                                 provider: "Anthropic")
+        let decoder = JSONDecoder()
+        decoder.keyDecodingStrategy = .convertFromSnakeCase
+        let decoded = try decoder.decode(AnthropicCostReport.self, from: data)
+        let spend = decoded.data.reduce(0.0) { $0 + ($1.spend ?? 0) }
+
+        return UsageSnapshot(
+            used: spend,
+            limit: budget,
+            resetDate: nextMonthStart(),
+            currency: "USD"
+        )
+    }
+
+    // MARK: - Mistral
+
+    /// The Mistral Admin API is a preview, enterprise-tier API without a
+    /// published JSON schema for /admin/usage, so the money amounts are
+    /// located structurally: every dictionary that carries a numeric
+    /// "amount" contributes it once, and a "currency" string is picked up
+    /// along the way.
+    static func fetchMistral(apiKey: String?, budget: Double?) async throws -> UsageSnapshot {
+        guard let apiKey, !apiKey.isEmpty else { throw ProviderError.missingKey }
+
+        let calendar = Calendar.current
+        let now = Date()
+        let month = calendar.component(.month, from: now)
+        let year = calendar.component(.year, from: now)
+
+        var components = URLComponents(url: URL(string: "https://api.mistral.ai/v1/admin/usage")!,
+                                       resolvingAgainstBaseURL: false)!
+        components.queryItems = [
+            URLQueryItem(name: "month", value: String(month)),
+            URLQueryItem(name: "year", value: String(year)),
+        ]
+        let usageData = try await get(components.url!,
+                                      headers: ["x-api-key": apiKey],
+                                      provider: "Mistral")
+        guard let usageJSON = try? JSONSerialization.jsonObject(with: usageData) as? [String: Any] else {
+            throw ProviderError.unparsableResponse(provider: "Mistral")
+        }
+        let (spend, currency) = extractMoney(from: usageJSON)
+
+        var limit = budget ?? 0
+        if let limitData = try? await get(URL(string: "https://api.mistral.ai/v1/admin/spend-limit")!,
+                                         headers: ["x-api-key": apiKey],
+                                         provider: "Mistral"),
+           let limitJSON = try? JSONSerialization.jsonObject(with: limitData) as? [String: Any],
+           let organizationLimit = extractLimit(from: limitJSON) {
+            limit = organizationLimit
+        }
+
+        guard limit > 0 else { throw ProviderError.missingBudget }
+
+        return UsageSnapshot(
+            used: spend,
+            limit: limit,
+            resetDate: nextMonthStart(),
+            currency: currency ?? "EUR"
+        )
+    }
+
+    private static func extractMoney(from node: Any) -> (Double, String?) {
+        var sum = 0.0
+        var currency: String?
+
+        func walk(_ node: Any) {
+            if let dict = node as? [String: Any] {
+                if let amount = dict["amount"] as? Double {
+                    sum += amount
+                } else if let amount = dict["amount"] as? Int {
+                    sum += Double(amount)
+                } else if let amount = dict["cost"] as? Double {
+                    sum += amount
+                } else {
+                    for value in dict.values { walk(value) }
+                }
+                if currency == nil, let code = dict["currency"] as? String {
+                    currency = code
+                }
+            } else if let array = node as? [Any] {
+                for element in array { walk(element) }
+            }
+        }
+
+        walk(node)
+        return (sum, currency)
+    }
+
+    private static func extractLimit(from node: [String: Any]) -> Double? {
+        if let amount = node["amount"] as? Double { return amount }
+        if let amount = node["amount"] as? Int { return Double(amount) }
+        if let amount = node["limit"] as? Double { return amount }
+        if let amount = node["limit"] as? Int { return Double(amount) }
+        return nil
+    }
+
+    // MARK: - OpenRouter
+
+    private struct OpenRouterKeyResponse: Decodable {
+        struct KeyInfo: Decodable {
+            let label: String?
+            let limit: Double?
+            let limitReset: String?
+            let limitRemaining: Double?
+        }
+        let data: KeyInfo
+    }
+
+    private struct OpenRouterCreditsResponse: Decodable {
+        struct Credits: Decodable {
+            let totalCredits: Double?
+            let totalUsage: Double?
+        }
+        let data: Credits
+    }
+
+    static func fetchOpenRouter(apiKey: String?) async throws -> UsageSnapshot {
+        guard let apiKey, !apiKey.isEmpty else { throw ProviderError.missingKey }
+
+        let keyData = try await get(URL(string: "https://openrouter.ai/api/v1/key")!,
+                                    headers: ["Authorization": "Bearer \(apiKey)"],
+                                    provider: "OpenRouter")
+        let decoder = JSONDecoder()
+        decoder.keyDecodingStrategy = .convertFromSnakeCase
+        let keyInfo = try decoder.decode(OpenRouterKeyResponse.self, from: keyData).data
+
+        // A key with a spending cap reports its own limit and reset.
+        if let limit = keyInfo.limit, limit > 0 {
+            let remaining = keyInfo.limitRemaining ?? limit
+            return UsageSnapshot(
+                used: max(limit - remaining, 0),
+                limit: limit,
+                resetDate: openRouterReset(from: keyInfo.limitReset),
+                currency: "USD"
+            )
+        }
+
+        // Without a per-key cap, fall back to the prepaid credit balance.
+        let creditsData = try await get(URL(string: "https://openrouter.ai/api/v1/credits")!,
+                                        headers: ["Authorization": "Bearer \(apiKey)"],
+                                        provider: "OpenRouter")
+        let credits = try decoder.decode(OpenRouterCreditsResponse.self, from: creditsData).data
+        guard let totalCredits = credits.totalCredits, totalCredits > 0 else {
+            throw ProviderError.unparsableResponse(provider: "OpenRouter")
+        }
+        return UsageSnapshot(
+            used: credits.totalUsage ?? 0,
+            limit: totalCredits,
+            resetDate: nil,
+            currency: "USD"
+        )
+    }
+
+    /// limit_reset is a reset type, not a date: "daily", "weekly",
+    /// "monthly", or null when the cap never resets.
+    private static func openRouterReset(from resetType: String?) -> Date? {
+        let calendar = Calendar.current
+        switch resetType?.lowercased() {
+        case "daily":
+            return calendar.nextDate(after: Date(), matching: DateComponents(hour: 0, minute: 0, second: 0),
+                                     matchingPolicy: .nextTime)
+        case "weekly":
+            return calendar.date(byAdding: .day, value: 7, to: Date())
+        case "monthly":
+            return nextMonthStart()
+        default:
+            return nil
+        }
+    }
+
+    // MARK: - Shared date helpers
+
+    private static func monthToDateRange() -> (start: Date, now: Date) {
+        let calendar = Calendar.current
+        let now = Date()
+        let start = calendar.date(from: calendar.dateComponents([.year, .month], from: now))!
+        return (start, now)
+    }
+
+    private static func nextMonthStart() -> Date {
+        let calendar = Calendar.current
+        let now = Date()
+        let next = calendar.date(byAdding: .month, value: 1, to: now)!
+        return calendar.date(from: calendar.dateComponents([.year, .month], from: next))!
+    }
+}

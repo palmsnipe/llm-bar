@@ -1,0 +1,232 @@
+import SwiftUI
+
+struct SettingsView: View {
+    @Environment(AppModel.self) private var model
+
+    @State private var editorTarget: Account?
+    @State private var editorIsNew = false
+
+    var body: some View {
+        @Bindable var model = model
+
+        Form {
+            Section("General") {
+                Picker("Refresh every", selection: $model.refreshIntervalMinutes) {
+                    ForEach([5, 10, 15, 30, 60], id: \.self) { minutes in
+                        Text("\(minutes) min").tag(minutes)
+                    }
+                }
+                Picker("Status bar shows", selection: $model.displayMode) {
+                    ForEach(DisplayMode.allCases) { mode in
+                        Text(mode.displayName).tag(mode)
+                    }
+                }
+                Toggle("Launch at login", isOn: $model.launchAtLogin)
+            }
+
+            Section {
+                ForEach(model.accounts) { account in
+                    AccountRow(account: account) {
+                        editorTarget = account
+                        editorIsNew = false
+                    }
+                }
+            } header: {
+                Text("Accounts")
+            } footer: {
+                Text("Click an account to edit it. API keys are stored in the macOS Keychain and only used to query each provider's usage endpoints.")
+            }
+        }
+        .formStyle(.grouped)
+        .frame(width: 560, height: 440)
+        .toolbar {
+            ToolbarItem(placement: .primaryAction) {
+                Button {
+                    editorTarget = Account(name: "", provider: .openai)
+                    editorIsNew = true
+                } label: {
+                    Label("Add Account", systemImage: "plus")
+                }
+            }
+        }
+        .sheet(item: $editorTarget) { account in
+            AccountEditor(account: account, isNew: editorIsNew)
+        }
+    }
+
+    private struct AccountRow: View {
+        let account: Account
+        let onEdit: () -> Void
+        @Environment(AppModel.self) private var model
+
+        var body: some View {
+            HStack {
+                Image(systemName: account.provider.symbolName)
+                    .foregroundStyle(.tint)
+                VStack(alignment: .leading) {
+                    Text(account.name.isEmpty ? "Untitled" : account.name)
+                    Text(account.provider.displayName)
+                        .font(.caption)
+                        .foregroundStyle(.secondary)
+                }
+                Spacer()
+                Toggle("", isOn: Binding(
+                    get: { account.enabled },
+                    set: { newValue in
+                        model.updateAccount(account.withEnabled(newValue), apiKey: nil)
+                    }
+                ))
+                    .labelsHidden()
+                    .toggleStyle(.switch)
+            }
+            .contentShape(Rectangle())
+            .onTapGesture { onEdit() }
+        }
+    }
+}
+
+extension Account {
+    func withEnabled(_ enabled: Bool) -> Account {
+        var copy = self
+        copy.enabled = enabled
+        return copy
+    }
+}
+
+struct AccountEditor: View {
+    @Environment(AppModel.self) private var model
+    @Environment(\.dismiss) private var dismiss
+
+    /// The account being edited. For a new account this is a template
+    /// carrying a fresh id; for an existing one it carries the saved id.
+    let account: Account
+    let isNew: Bool
+
+    @State private var name: String
+    @State private var provider: ProviderKind
+    @State private var monthlyBudget: String
+    @State private var apiKey: String
+    @State private var enabled: Bool
+
+    init(account: Account, isNew: Bool) {
+        self.account = account
+        self.isNew = isNew
+        _name = State(initialValue: account.name)
+        _provider = State(initialValue: account.provider)
+        _monthlyBudget = State(initialValue: account.monthlyBudget.map { String(format: "%.0f", $0) } ?? "")
+        _apiKey = State(initialValue: "")
+        _enabled = State(initialValue: account.enabled)
+    }
+
+    private var showsBudget: Bool {
+        provider != .openrouter
+    }
+
+    var body: some View {
+        VStack(spacing: 0) {
+            Form {
+                Section("Account") {
+                    TextField("Name", text: $name, prompt: Text("My OpenAI account"))
+                    Picker("Provider", selection: $provider) {
+                        ForEach(ProviderKind.allCases) { kind in
+                            Text(kind.displayName).tag(kind)
+                        }
+                    }
+                    Toggle("Enabled", isOn: $enabled)
+                }
+
+                Section {
+                    SecureField("API key", text: $apiKey, prompt: placeholderKey)
+                    Text(provider.helpText)
+                        .font(.caption)
+                        .foregroundStyle(.secondary)
+                } header: {
+                    Text("Credentials")
+                } footer: {
+                    Text(keyFooter)
+                        .font(.caption)
+                }
+
+                if showsBudget {
+                    Section {
+                        TextField("Monthly budget", text: $monthlyBudget, prompt: Text("50"))
+                        Text(budgetHelp)
+                            .font(.caption)
+                            .foregroundStyle(.secondary)
+                    } header: {
+                        Text("Budget")
+                    }
+                }
+            }
+            .formStyle(.grouped)
+
+            HStack {
+                if !isNew {
+                    Button("Remove", role: .destructive) {
+                        model.removeAccount(account)
+                        dismiss()
+                    }
+                }
+                Spacer()
+                Button("Cancel") {
+                    dismiss()
+                }
+                Button("Save", action: save)
+                    .buttonStyle(.borderedProminent)
+                    .disabled(!canSave)
+            }
+            .padding(12)
+        }
+        .frame(width: 460, height: 420)
+    }
+
+    private var placeholderKey: Text {
+        switch provider {
+        case .openai: Text("sk-admin-…")
+        case .anthropic: Text("sk-ant-admin…")
+        case .mistral: Text("Admin API key")
+        case .openrouter: Text("sk-or-v1-…")
+        }
+    }
+
+    private var keyFooter: String {
+        if !isNew, model.apiKey(for: account) != nil {
+            return "A key is stored in the Keychain. Enter a new one only to replace it."
+        }
+        return "The key never leaves your Mac except to call the provider."
+    }
+
+    private var budgetHelp: String {
+        switch provider {
+        case .openai:
+            "OpenAI does not expose your organization budget, so month-to-date spend is measured against this budget."
+        case .anthropic:
+            "Anthropic does not expose your budget, so month-to-date spend is measured against this budget."
+        case .mistral:
+            "Used as a fallback when the organization has no configured monthly spend limit."
+        case .openrouter:
+            ""
+        }
+    }
+
+    private var canSave: Bool {
+        !name.trimmingCharacters(in: .whitespaces).isEmpty
+            && (isNew ? !apiKey.isEmpty : true)
+            && (monthlyBudget.isEmpty || Double(monthlyBudget) != nil)
+    }
+
+    private func save() {
+        var final = account
+        final.name = name.trimmingCharacters(in: .whitespaces)
+        final.provider = provider
+        final.monthlyBudget = Double(monthlyBudget)
+        final.enabled = enabled
+
+        if isNew {
+            model.addAccount(final, apiKey: apiKey)
+        } else {
+            model.updateAccount(final, apiKey: apiKey.isEmpty ? nil : apiKey)
+        }
+        dismiss()
+    }
+}

@@ -1,0 +1,216 @@
+import Foundation
+import ServiceManagement
+
+/// Central model: owns accounts (persisted in UserDefaults), API keys
+/// (Keychain), the refresh loop, and the per-account usage states.
+@MainActor
+@Observable
+final class AppModel {
+    private(set) var accounts: [Account] = [] {
+        didSet { persistAccounts() }
+    }
+
+    private(set) var states: [UUID: AccountState] = [:]
+    private(set) var lastRefresh: Date?
+    private(set) var isRefreshing = false
+
+    /// Published clock so reset countdowns update while the menu is open.
+    private(set) var now = Date()
+
+    var refreshIntervalMinutes: Int {
+        didSet {
+            defaults.set(refreshIntervalMinutes, forKey: Self.intervalKey)
+            restartTimer()
+        }
+    }
+
+    var displayMode: DisplayMode {
+        didSet {
+            defaults.set(displayMode.rawValue, forKey: Self.displayModeKey)
+        }
+    }
+
+    var launchAtLogin: Bool {
+        didSet { setLaunchAtLogin(launchAtLogin) }
+    }
+
+    private let defaults = UserDefaults.standard
+    private static let accountsKey = "accounts"
+    private static let intervalKey = "refreshIntervalMinutes"
+    private static let displayModeKey = "displayMode"
+    private static let defaultInterval = 15
+
+    private var timer: Timer?
+    private var clockTimer: Timer?
+    private var refreshTask: Task<Void, Never>?
+
+    init() {
+        if let data = defaults.data(forKey: Self.accountsKey),
+           let saved = try? JSONDecoder().decode([Account].self, from: data) {
+            accounts = saved
+        }
+        let interval = defaults.integer(forKey: Self.intervalKey)
+        refreshIntervalMinutes = interval > 0 ? interval : Self.defaultInterval
+        let modeRaw = defaults.string(forKey: Self.displayModeKey)
+        displayMode = DisplayMode(rawValue: modeRaw ?? "") ?? .lowestRemaining
+        launchAtLogin = SMAppService.mainApp.status == .enabled
+
+        refresh()
+        restartTimer()
+        startClock()
+    }
+
+    // MARK: - Accounts
+
+    func addAccount(_ account: Account, apiKey: String?) {
+        if let apiKey, !apiKey.isEmpty {
+            KeychainStore.saveKey(apiKey, for: account.id)
+        }
+        accounts.append(account)
+        refresh()
+    }
+
+    func updateAccount(_ account: Account, apiKey: String?) {
+        if let apiKey, !apiKey.isEmpty {
+            KeychainStore.saveKey(apiKey, for: account.id)
+        }
+        guard let index = accounts.firstIndex(where: { $0.id == account.id }) else { return }
+        accounts[index] = account
+        refresh()
+    }
+
+    func removeAccount(_ account: Account) {
+        accounts.removeAll { $0.id == account.id }
+        states[account.id] = nil
+        KeychainStore.deleteKey(for: account.id)
+    }
+
+    func state(for account: Account) -> AccountState {
+        states[account.id] ?? .loading
+    }
+
+    func apiKey(for account: Account) -> String? {
+        KeychainStore.readKey(for: account.id)
+    }
+
+    // MARK: - Refresh
+
+    func refresh() {
+        refreshTask?.cancel()
+        let enabled = accounts.filter(\.enabled)
+
+        guard !enabled.isEmpty else {
+            states = [:]
+            lastRefresh = Date()
+            return
+        }
+
+        isRefreshing = true
+        for account in enabled {
+            states[account.id] = .loading
+        }
+
+        refreshTask = Task { [weak self] in
+            let results = await withTaskGroup(of: (UUID, Result<UsageSnapshot, Error>).self) { group in
+                for account in enabled {
+                    let apiKey = self?.apiKey(for: account) ?? KeychainStore.readKey(for: account.id)
+                    group.addTask {
+                        do {
+                            let snapshot = try await ProviderClient.fetch(account: account, apiKey: apiKey)
+                            return (account.id, .success(snapshot))
+                        } catch {
+                            return (account.id, .failure(error))
+                        }
+                    }
+                }
+                var results: [(UUID, Result<UsageSnapshot, Error>)] = []
+                for await result in group {
+                    results.append(result)
+                }
+                return results
+            }
+
+            guard !Task.isCancelled else { return }
+            self?.apply(results)
+        }
+    }
+
+    private func apply(_ results: [(UUID, Result<UsageSnapshot, Error>)]) {
+        for (id, result) in results {
+            switch result {
+            case let .success(snapshot):
+                states[id] = .loaded(snapshot)
+            case let .failure(error):
+                states[id] = .failed(error.localizedDescription)
+            }
+        }
+        lastRefresh = Date()
+        isRefreshing = false
+    }
+
+    private func restartTimer() {
+        timer?.invalidate()
+        timer = Timer.scheduledTimer(withTimeInterval: TimeInterval(refreshIntervalMinutes * 60),
+                                     repeats: true) { [weak self] _ in
+            Task { @MainActor in
+                self?.refresh()
+            }
+        }
+    }
+
+    private func startClock() {
+        clockTimer?.invalidate()
+        clockTimer = Timer.scheduledTimer(withTimeInterval: 30, repeats: true) { [weak self] _ in
+            Task { @MainActor in
+                self?.now = Date()
+            }
+        }
+    }
+
+    // MARK: - Status bar
+
+    /// The text shown in the macOS status bar.
+    var statusBarText: String {
+        let snapshots = accounts
+            .filter(\.enabled)
+            .compactMap { account -> UsageSnapshot? in
+                if case let .loaded(snapshot) = states[account.id] {
+                    return snapshot
+                }
+                return nil
+            }
+
+        guard !snapshots.isEmpty else {
+            return accounts.contains(where: \.enabled) ? "…" : "–"
+        }
+
+        let fraction: Double
+        switch displayMode {
+        case .lowestRemaining:
+            fraction = snapshots.map(\.remainingFraction).min() ?? 0
+        case .averageRemaining:
+            fraction = snapshots.map(\.remainingFraction).reduce(0, +) / Double(snapshots.count)
+        }
+        return "\(Int((fraction * 100).rounded()))%"
+    }
+
+    // MARK: - Persistence
+
+    private func persistAccounts() {
+        if let data = try? JSONEncoder().encode(accounts) {
+            defaults.set(data, forKey: Self.accountsKey)
+        }
+    }
+
+    private func setLaunchAtLogin(_ enabled: Bool) {
+        do {
+            if enabled {
+                try SMAppService.mainApp.register()
+            } else {
+                try SMAppService.mainApp.unregister()
+            }
+        } catch {
+            launchAtLogin = SMAppService.mainApp.status == .enabled
+        }
+    }
+}
