@@ -54,14 +54,13 @@ Provider icons are monochrome templates that follow the menu bar's light/dark ap
 ## Build & run
 
 ```sh
-xcodebuild build -project LLMBar.xcodeproj -scheme LLMBar \
-  -derivedDataPath build CODE_SIGN_IDENTITY="-" CODE_SIGNING_ALLOWED=NO
+xcodebuild build -project LLMBar.xcodeproj -scheme LLMBar -derivedDataPath build
 open build/Build/Products/Debug/LLMBar.app
 ```
 
 Or open `LLMBar.xcodeproj` in Xcode and press Cmd+R.
 
-The app is ad-hoc signed for local use (`codesign` with identity `-`): it runs without Gatekeeper prompts on the machine that built it, but it is not Developer ID–signed, so don't redistribute the built bundle.
+The app is signed with the Arcinix development team (`com.arcinix.llmbar`, team `2NY568YU7U`). Development signing is stable across rebuilds, so the Keychain stops asking for the login password on every build — which happens with ad-hoc signatures, because each rebuilt binary counts as a different app to the Keychain.
 
 The app runs as a menu bar agent (`LSUIElement`) — no Dock icon. Launch at login can be enabled in Settings (via `SMAppService`).
 
@@ -72,8 +71,7 @@ Provider logos are monochrome template SVGs: Anthropic, Mistral, and OpenRouter 
 ## Tests
 
 ```sh
-xcodebuild test -project LLMBar.xcodeproj -scheme LLMBar \
-  -derivedDataPath build CODE_SIGN_IDENTITY="-" CODE_SIGNING_ALLOWED=NO
+xcodebuild test -project LLMBar.xcodeproj -scheme LLMBar -derivedDataPath build
 ```
 
 The suite covers every provider client against canned JSON responses (via a

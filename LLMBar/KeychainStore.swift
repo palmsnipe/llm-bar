@@ -2,10 +2,12 @@ import Foundation
 import Security
 
 /// Stores API keys and console session cookies in the macOS Keychain.
-/// Each item is a generic password in the "LLMBar" service, named by
-/// account UUID plus a suffix.
+/// Each item is a generic password in the app's bundle-id service, named
+/// by account UUID plus a suffix. Items stored under a previous bundle id
+/// are migrated on first read.
 enum KeychainStore {
-    private static let service = "com.cyril.llmbar"
+    private static let service = "com.arcinix.llmbar"
+    private static let legacyService = "com.cyril.llmbar"
 
     private static func accountName(for accountID: UUID, suffix: String) -> String {
         accountID.uuidString + suffix
@@ -16,7 +18,7 @@ enum KeychainStore {
     }
 
     static func readKey(for accountID: UUID) -> String? {
-        read(name: accountName(for: accountID, suffix: ""))
+        readMigrated(name: accountName(for: accountID, suffix: ""))
     }
 
     static func deleteKey(for accountID: UUID) {
@@ -28,11 +30,22 @@ enum KeychainStore {
     }
 
     static func readConsoleCookies(for accountID: UUID) -> String? {
-        read(name: accountName(for: accountID, suffix: "-console-cookies"))
+        readMigrated(name: accountName(for: accountID, suffix: "-console-cookies"))
     }
 
     static func deleteConsoleCookies(for accountID: UUID) {
         delete(name: accountName(for: accountID, suffix: "-console-cookies"))
+    }
+
+    /// Reads from the current service; an item last written under the
+    /// previous bundle id is copied over once.
+    private static func readMigrated(name: String) -> String? {
+        if let value = read(name: name, service: service) {
+            return value
+        }
+        guard let legacy = read(name: name, service: legacyService) else { return nil }
+        save(legacy, name: name)
+        return legacy
     }
 
     private static func save(_ value: String, name: String) {
@@ -52,7 +65,7 @@ enum KeychainStore {
         }
     }
 
-    private static func read(name: String) -> String? {
+    private static func read(name: String, service: String) -> String? {
         let query: [String: Any] = [
             kSecClass as String: kSecClassGenericPassword,
             kSecAttrService as String: service,

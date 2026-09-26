@@ -186,8 +186,10 @@
         "resources"
       ],
       "build-settings": {
-        "PRODUCT_BUNDLE_IDENTIFIER": "com.cyril.llmbar",
+        "PRODUCT_BUNDLE_IDENTIFIER": "com.arcinix.llmbar",
         "PRODUCT_NAME": "LLMBar",
+        "DEVELOPMENT_TEAM": "2NY568YU7U",
+        "CODE_SIGN_STYLE": "Automatic",
         "SDKROOT": "macosx",
         "SWIFT_VERSION": "6.0",
         "MACOSX_DEPLOYMENT_TARGET": "27.0",
@@ -213,7 +215,9 @@
         "frameworks"
       ],
       "build-settings": {
-        "PRODUCT_BUNDLE_IDENTIFIER": "com.cyril.llmbar.tests",
+        "PRODUCT_BUNDLE_IDENTIFIER": "com.arcinix.llmbar.tests",
+        "DEVELOPMENT_TEAM": "2NY568YU7U",
+        "CODE_SIGN_STYLE": "Automatic",
         "PRODUCT_NAME": "LLMBarTests",
         "SDKROOT": "macosx",
         "SWIFT_VERSION": "6.0",
