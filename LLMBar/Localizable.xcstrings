@@ -595,13 +595,13 @@
         }
       }
     },
-    "Reads your Vibe plan's monthly usage from the Mistral console. The Vibe CLI's key (~/.vibe/.env) identifies the account; the usage percentage itself needs a one-time console.mistral.ai session pasted below." : {
+    "Reads your Vibe plan's monthly usage with the key stored by the Mistral Vibe CLI (~/.vibe/.env). If that key has Mistral Admin API access, nothing else is needed; otherwise paste a one-time console.mistral.ai session below." : {
       "extractionState" : "manual",
       "localizations" : {
         "fr" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Lit l'utilisation mensuelle de votre forfait Vibe depuis la console Mistral. La clé du CLI Vibe (~/.vibe/.env) identifie le compte ; le pourcentage d'utilisation nécessite une session console.mistral.ai à coller ci-dessous (une seule fois)."
+            "value" : "Lit l'utilisation mensuelle de votre forfait Vibe avec la clé stockée par le CLI Mistral Vibe (~/.vibe/.env). Si cette clé dispose d'un accès à l'API Admin de Mistral, rien d'autre n'est nécessaire ; sinon, collez ci-dessous une session console.mistral.ai (une seule fois)."
           }
         }
       }
@@ -694,13 +694,13 @@
         }
       }
     },
-    "Sign in at admin.mistral.ai, then either copy a request's Cookie header (DevTools → Network), or the ory_session_* and csrftoken rows from DevTools → Application → Cookies — both paste formats work." : {
+    "Usually only needed if the CLI key cannot read usage: sign in at admin.mistral.ai, then copy a request's Cookie header (DevTools → Network), or the ory_session_* and csrftoken rows from DevTools → Application → Cookies — both paste formats work." : {
       "extractionState" : "manual",
       "localizations" : {
         "fr" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Connectez-vous à admin.mistral.ai, puis copiez soit l'en-tête Cookie d'une requête (DevTools → Réseau), soit les lignes ory_session_* et csrftoken depuis DevTools → Application → Cookies — les deux formats fonctionnent."
+            "value" : "Nécessaire uniquement si la clé du CLI ne peut pas lire l'utilisation : connectez-vous à admin.mistral.ai, puis copiez l'en-tête Cookie d'une requête (DevTools → Réseau), ou les lignes ory_session_* et csrftoken depuis DevTools → Application → Cookies — les deux formats fonctionnent."
           }
         }
       }

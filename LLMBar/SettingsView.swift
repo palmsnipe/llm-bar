@@ -223,7 +223,7 @@ struct AccountEditor: View {
             if !isNew, model.consoleCookies(for: account) != nil {
                 return String(localized: "A console session is stored in the Keychain. Enter a new one only to replace it: sign in at admin.mistral.ai, then copy the Cookie header of any request, or the ory_session_* and csrftoken rows from DevTools → Application → Cookies.")
             }
-            return String(localized: "Sign in at admin.mistral.ai, then either copy a request's Cookie header (DevTools → Network), or the ory_session_* and csrftoken rows from DevTools → Application → Cookies — both paste formats work.")
+            return String(localized: "Usually only needed if the CLI key cannot read usage: sign in at admin.mistral.ai, then copy a request's Cookie header (DevTools → Network), or the ory_session_* and csrftoken rows from DevTools → Application → Cookies — both paste formats work.")
         }
         if provider == .chatgpt {
             return String(localized: "Usage is read from the login created by the Codex CLI (codex login). Nothing to paste.")

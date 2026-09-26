@@ -181,6 +181,12 @@ enum ProviderClient {
 
     // MARK: - Mistral
 
+    /// Admin API keys authenticate with x-api-key; regular keys (like the
+    /// Vibe CLI's) use Bearer. Both are sent so either kind works.
+    private static func adminHeaders(_ apiKey: String) -> [String: String] {
+        ["x-api-key": apiKey, "Authorization": "Bearer \(apiKey)"]
+    }
+
     /// The Mistral Admin API is a preview, enterprise-tier API without a
     /// published JSON schema for /admin/usage, so the money amounts are
     /// located structurally: every dictionary that carries a numeric
@@ -201,7 +207,7 @@ enum ProviderClient {
             URLQueryItem(name: "year", value: String(year)),
         ]
         let usageData = try await get(components.url!,
-                                      headers: ["x-api-key": apiKey],
+                                      headers: adminHeaders(apiKey),
                                       provider: "Mistral")
         guard let usageJSON = try? JSONSerialization.jsonObject(with: usageData) as? [String: Any] else {
             throw ProviderError.unparsableResponse(provider: "Mistral")
@@ -210,7 +216,7 @@ enum ProviderClient {
 
         var limit = budget ?? 0
         if let limitData = try? await get(URL(string: "https://api.mistral.ai/v1/admin/spend-limit")!,
-                                         headers: ["x-api-key": apiKey],
+                                         headers: adminHeaders(apiKey),
                                          provider: "Mistral"),
            let limitJSON = try? JSONSerialization.jsonObject(with: limitData) as? [String: Any],
            let organizationLimit = extractLimit(from: limitJSON) {
@@ -434,12 +440,18 @@ enum ProviderClient {
                                                  body: bodySnippet(data))
         }
 
-        // Without a console session the API key can validate the account and
-        // read plan info, but no usage percentage is reachable with it.
+        // Without a console session, a key with Mistral Admin API access
+        // still reports month-to-date spend and the organization spend
+        // limit — no browser session needed at all.
         guard let apiKey, !apiKey.isEmpty else { throw ProviderError.missingLogin }
         _ = try await get(URL(string: "https://console.mistral.ai/api/vibe/whoami")!,
                           headers: ["Authorization": "Bearer \(apiKey)"],
                           provider: "Mistral (Vibe)")
+        if var snapshot = try? await fetchMistral(apiKey: apiKey, budget: nil),
+           snapshot.limit > 0 {
+            snapshot.label = String(localized: "monthly plan")
+            return snapshot
+        }
         throw ProviderError.missingConsoleSession
     }
 

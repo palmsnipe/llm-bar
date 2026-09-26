@@ -85,49 +85,6 @@ struct AnthropicTests {
 }
 
 @Suite(.serialized)
-struct MistralTests {
-    @Test func spendAgainstOrganizationLimit() async throws {
-        Fixtures.activate()
-        Fixtures.route("/v1/admin/usage") { _ in
-            Fixtures.ok("""
-            {"usage":{"chat":{"amount":2.5,"requests":10},"completion":{"amount":1.5,"requests":4}},"currency":"EUR","period":{"start_date":"2026-09-01","end_date":"2026-09-30"}}
-            """)
-        }
-        Fixtures.route("/v1/admin/spend-limit") { _ in
-            Fixtures.ok(#"{"amount":20,"no_monthly_limit":false}"#)
-        }
-
-        let snapshot = try await ProviderClient.fetch(
-            account: account(.mistral), apiKey: "admin-key")
-
-        #expect(snapshot.used == 4)
-        #expect(snapshot.limit == 20)
-        #expect(snapshot.remainingPercent == 80)
-        if case let .currency(code) = snapshot.unit {
-            #expect(code == "EUR")
-        } else {
-            Issue.record("expected currency unit")
-        }
-    }
-
-    @Test func fallsBackToManualBudgetWithoutLimit() async throws {
-        Fixtures.activate()
-        Fixtures.route("/v1/admin/usage") { _ in
-            Fixtures.ok(#"{"usage":{"chat":{"amount":2.0}},"currency":"EUR"}"#)
-        }
-        Fixtures.route("/v1/admin/spend-limit") { _ in
-            Fixtures.ok(#"{"no_monthly_limit":true}"#)
-        }
-
-        let snapshot = try await ProviderClient.fetch(
-            account: account(.mistral, budget: 8), apiKey: "admin-key")
-
-        #expect(snapshot.limit == 8)
-        #expect(snapshot.remainingPercent == 75)
-    }
-}
-
-@Suite(.serialized)
 struct OpenRouterTests {
     @Test func keySpendingCapWithMonthlyReset() async throws {
         Fixtures.activate()

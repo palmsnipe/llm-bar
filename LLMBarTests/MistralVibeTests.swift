@@ -8,6 +8,74 @@ struct MistralVibeTests {
         Account(name: "Vibe", provider: .mistralVibe, enabled: true)
     }
 
+    private let adminAccount = Account(name: "Admin", provider: .mistral, enabled: true)
+
+    /// The Admin API provider and the Vibe provider share the /v1/admin
+    /// endpoints, so their tests live in this one serialized suite.
+    @Test func adminAPIReportsSpendAgainstOrganizationLimit() async throws {
+        Fixtures.activate()
+        Fixtures.route("/v1/admin/usage") { _ in
+            Fixtures.ok("""
+            {"usage":{"chat":{"amount":2.5,"requests":10},"completion":{"amount":1.5,"requests":4}},"currency":"EUR","period":{"start_date":"2026-09-01","end_date":"2026-09-30"}}
+            """)
+        }
+        Fixtures.route("/v1/admin/spend-limit") { _ in
+            Fixtures.ok(#"{"amount":20,"no_monthly_limit":false}"#)
+        }
+
+        let snapshot = try await ProviderClient.fetch(
+            account: adminAccount, apiKey: "admin-key")
+
+        #expect(snapshot.used == 4)
+        #expect(snapshot.limit == 20)
+        #expect(snapshot.remainingPercent == 80)
+        if case let .currency(code) = snapshot.unit {
+            #expect(code == "EUR")
+        } else {
+            Issue.record("expected currency unit")
+        }
+    }
+
+    @Test func adminAPIFallsBackToManualBudgetWithoutLimit() async throws {
+        Fixtures.activate()
+        Fixtures.route("/v1/admin/usage") { _ in
+            Fixtures.ok(#"{"usage":{"chat":{"amount":2.0}},"currency":"EUR"}"#)
+        }
+        Fixtures.route("/v1/admin/spend-limit") { _ in
+            Fixtures.ok(#"{"no_monthly_limit":true}"#)
+        }
+
+        let snapshot = try await ProviderClient.fetch(
+            account: Account(name: "Admin", provider: .mistral,
+                             monthlyBudget: 8, enabled: true),
+            apiKey: "admin-key")
+
+        #expect(snapshot.limit == 8)
+        #expect(snapshot.remainingPercent == 75)
+    }
+
+    /// A Vibe key with Admin API access reads usage without any cookie.
+    @Test func adminCapableVibeKeyNeedsNoConsoleSession() async throws {
+        Fixtures.activate()
+        Fixtures.route("/api/vibe/whoami") { _ in
+            Fixtures.ok(#"{"plan_type":"education","plan_name":"Education"}"#)
+        }
+        Fixtures.route("/v1/admin/usage") { _ in
+            Fixtures.ok("""
+            {"usage":{"chat":{"amount":2.5},"completion":{"amount":1.5}},"currency":"EUR"}
+            """)
+        }
+        Fixtures.route("/v1/admin/spend-limit") { _ in
+            Fixtures.ok(#"{"amount":20,"no_monthly_limit":false}"#)
+        }
+
+        let snapshot = try await ProviderClient.fetch(account: account(), apiKey: "vibe-key")
+
+        #expect(abs(snapshot.used - 4) < 0.001)
+        #expect(snapshot.limit == 20)
+        #expect(snapshot.label == "monthly plan")
+    }
+
     private let trPCBody = """
     [{"result":{"data":{"json":{"usage_percentage":40.0,
     "reset_at":"2026-10-01T00:00:00Z","payg_enabled":false}}}}]
@@ -136,14 +204,16 @@ struct MistralVibeTests {
         }
     }
 
-    /// Without a console session, a valid API key still validates the
-    /// account through whoami, then the provider asks for the session.
+    /// Without a console session and without Admin API access, a valid key
+    /// still validates the account through whoami, then asks for the session.
     @Test func validKeyWithoutCookiesRequestsConsoleSession() async throws {
         Fixtures.activate()
         Fixtures.route("/api/vibe/whoami") { request in
             #expect(request.value(forHTTPHeaderField: "Authorization") == "Bearer vibe-key")
             return Fixtures.ok(#"{"plan_type":"pro","plan_name":"Pro"}"#)
         }
+        Fixtures.route("/v1/admin/usage") { _ in (403, #"{"detail":"Forbidden"}"#) }
+        Fixtures.route("/v1/admin/spend-limit") { _ in (403, #"{"detail":"Forbidden"}"#) }
 
         await #expect(throws: ProviderError.missingConsoleSession) {
             _ = try await ProviderClient.fetch(account: account(), apiKey: "vibe-key")
