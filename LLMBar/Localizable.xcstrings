@@ -1,0 +1,908 @@
+{
+  "sourceLanguage" : "en",
+  "strings" : {
+    "5h window" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "fenêtre 5 h"
+          }
+        }
+      }
+    },
+    "%@ of %@ used" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@ sur %@ utilisés"
+          }
+        }
+      }
+    },
+    "%@ window" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "fenêtre %@"
+          }
+        }
+      }
+    },
+    "%@: unexpected response format." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@ : format de réponse inattendu."
+          }
+        }
+      }
+    },
+    "%@: no usage windows reported (is the plan active?)" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@ : aucune fenêtre d'utilisation signalée (le forfait est-il actif ?)"
+          }
+        }
+      }
+    },
+    "%1$@: HTTP %2$lld. %3$@" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%1$@ : HTTP %2$lld. %3$@"
+          }
+        }
+      }
+    },
+    "%1$@: unrecognized usage format — %2$@" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%1$@ : format d'utilisation non reconnu — %2$@"
+          }
+        }
+      }
+    },
+    "%lld% left" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%lld % restant"
+          }
+        }
+      }
+    },
+    "%lld% of the window used" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%lld % de la fenêtre utilisés"
+          }
+        }
+      }
+    },
+    "%lld min" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%lld min"
+          }
+        }
+      }
+    },
+    "A console session is stored in the Keychain. Enter a new one only to replace it: sign in at admin.mistral.ai, then copy the Cookie header of any request, or the ory_session_* and csrftoken rows from DevTools → Application → Cookies." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Une session console est stockée dans le trousseau. Saisissez-en une nouvelle uniquement pour la remplacer : connectez-vous à admin.mistral.ai, puis copiez l'en-tête Cookie d'une requête, ou les lignes ory_session_* et csrftoken depuis DevTools → Application → Cookies."
+          }
+        }
+      }
+    },
+    "A key is stored in the Keychain. Enter a new one only to replace it." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Une clé est stockée dans le trousseau. Saisissez-en une nouvelle uniquement pour la remplacer."
+          }
+        }
+      }
+    },
+    "Account" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Compte"
+          }
+        }
+      }
+    },
+    "Accounts" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Comptes"
+          }
+        }
+      }
+    },
+    "Add Account…" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Ajouter un compte…"
+          }
+        }
+      }
+    },
+    "Add an LLM provider in Settings to start tracking usage." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Ajoutez un fournisseur dans les Réglages pour suivre l'utilisation."
+          }
+        }
+      }
+    },
+    "Admin API key" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Clé API admin"
+          }
+        }
+      }
+    },
+    "Anthropic does not expose your budget, so month-to-date spend is measured against this budget." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Anthropic n'expose pas votre budget ; les dépenses du mois sont donc mesurées par rapport à ce budget."
+          }
+        }
+      }
+    },
+    "API key" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Clé API"
+          }
+        }
+      }
+    },
+    "Average remaining across accounts" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Restant moyen des comptes"
+          }
+        }
+      }
+    },
+    "Budget" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Budget"
+          }
+        }
+      }
+    },
+    "Cancel" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Annuler"
+          }
+        }
+      }
+    },
+    "Click an account to edit it. ChatGPT and Mistral (Vibe) accounts are created automatically when their CLI logins exist. API keys are stored in the macOS Keychain." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Cliquez sur un compte pour le modifier. Les comptes ChatGPT et Mistral (Vibe) sont créés automatiquement lorsque leurs connexions CLI existent. Les clés API sont stockées dans le trousseau macOS."
+          }
+        }
+      }
+    },
+    "Console cookies" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Cookies de session"
+          }
+        }
+      }
+    },
+    "Credentials" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Identifiants"
+          }
+        }
+      }
+    },
+    "detected automatically" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "détecté automatiquement"
+          }
+        }
+      }
+    },
+    "Enabled" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Activé"
+          }
+        }
+      }
+    },
+    "General" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Général"
+          }
+        }
+      }
+    },
+    "Included API" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "API incluse"
+          }
+        }
+      }
+    },
+    "Launch at login" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Lancer à la connexion"
+          }
+        }
+      }
+    },
+    "LLM Bar Settings" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Réglages LLM Bar"
+          }
+        }
+      }
+    },
+    "Loading…" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Chargement…"
+          }
+        }
+      }
+    },
+    "Lowest remaining across accounts" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Restant le plus faible des comptes"
+          }
+        }
+      }
+    },
+    "Mistral (Admin API)" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Mistral (API admin)"
+          }
+        }
+      }
+    },
+    "Mistral (Vibe): the console rejected this session. Sign in again at admin.mistral.ai and paste a fresh Cookie header in Settings." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Mistral (Vibe) : la console a rejeté cette session. Reconnectez-vous à admin.mistral.ai et collez un nouvel en-tête Cookie dans les Réglages."
+          }
+        }
+      }
+    },
+    "Mistral (Vibe): the pasted cookies must include an ory_session_* cookie and csrftoken. Copy the full Cookie header of a request to admin.mistral.ai." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Mistral (Vibe) : les cookies collés doivent contenir un cookie ory_session_* et le csrftoken. Copiez l'en-tête Cookie complet d'une requête vers admin.mistral.ai."
+          }
+        }
+      }
+    },
+    "Mistral (Vibe): usage needs a console session. Sign in at admin.mistral.ai in your browser, copy the Cookie header of any request there, and paste it in Settings." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Mistral (Vibe) : l'utilisation nécessite une session console. Connectez-vous à admin.mistral.ai dans votre navigateur, copiez l'en-tête Cookie de n'importe quelle requête, puis collez-le dans les Réglages."
+          }
+        }
+      }
+    },
+    "Monthly budget" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Budget mensuel"
+          }
+        }
+      }
+    },
+    "My OpenAI account" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Mon compte OpenAI"
+          }
+        }
+      }
+    },
+    "Name" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Nom"
+          }
+        }
+      }
+    },
+    "No accounts configured" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Aucun compte configuré"
+          }
+        }
+      }
+    },
+    "No API key set. Add one in Settings." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Aucune clé API définie. Ajoutez-en une dans les Réglages."
+          }
+        }
+      }
+    },
+    "No local login found. Install the CLI and sign in (codex login, or vibe setup)." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Aucune connexion locale trouvée. Installez le CLI et connectez-vous (codex login ou vibe setup)."
+          }
+        }
+      }
+    },
+    "No monthly budget set. Add one in Settings." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Aucun budget mensuel défini. Ajoutez-en un dans les Réglages."
+          }
+        }
+      }
+    },
+    "No reset" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Pas de réinitialisation"
+          }
+        }
+      }
+    },
+    "One item per account" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Un élément par compte"
+          }
+        }
+      }
+    },
+    "Open Settings" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Ouvrir les Réglages"
+          }
+        }
+      }
+    },
+    "OpenAI does not expose your organization budget, so month-to-date spend is measured against this budget." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "OpenAI n'expose pas le budget de votre organisation ; les dépenses du mois sont donc mesurées par rapport à ce budget."
+          }
+        }
+      }
+    },
+    "Pace: ~%@ per day" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Rythme : ~%@ par jour"
+          }
+        }
+      }
+    },
+    "Provider" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Fournisseur"
+          }
+        }
+      }
+    },
+    "Quit" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Quitter"
+          }
+        }
+      }
+    },
+    "Quit LLM Bar" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Quitter LLM Bar"
+          }
+        }
+      }
+    },
+    "Reads the spending cap and remaining credits of your OpenRouter API key." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Lit le plafond de dépenses et les crédits restants de votre clé API OpenRouter."
+          }
+        }
+      }
+    },
+    "Reads your ChatGPT plan's Codex usage windows (5-hour and weekly) using the login stored by the Codex CLI. No key needed." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Lit les fenêtres d'utilisation Codex de votre forfait ChatGPT (5 heures et hebdomadaire) via la connexion stockée par le CLI Codex. Aucune clé nécessaire."
+          }
+        }
+      }
+    },
+    "Reads your Vibe plan's monthly usage from the Mistral console. The Vibe CLI's key (~/.vibe/.env) identifies the account; the usage percentage itself needs a one-time console.mistral.ai session pasted below." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Lit l'utilisation mensuelle de votre forfait Vibe depuis la console Mistral. La clé du CLI Vibe (~/.vibe/.env) identifie le compte ; le pourcentage d'utilisation nécessite une session console.mistral.ai à coller ci-dessous (une seule fois)."
+          }
+        }
+      }
+    },
+    "Refresh" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Actualiser"
+          }
+        }
+      }
+    },
+    "Refresh every" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Actualiser toutes les"
+          }
+        }
+      }
+    },
+    "Refresh now" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Actualiser maintenant"
+          }
+        }
+      }
+    },
+    "Remove" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Supprimer"
+          }
+        }
+      }
+    },
+    "Resets in %@" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Réinitialisation dans %@"
+          }
+        }
+      }
+    },
+    "Resets soon" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Réinitialisation imminente"
+          }
+        }
+      }
+    },
+    "Save" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Enregistrer"
+          }
+        }
+      }
+    },
+    "Settings" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Réglages"
+          }
+        }
+      }
+    },
+    "Sign in at admin.mistral.ai, then either copy a request's Cookie header (DevTools → Network), or the ory_session_* and csrftoken rows from DevTools → Application → Cookies — both paste formats work." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Connectez-vous à admin.mistral.ai, puis copiez soit l'en-tête Cookie d'une requête (DevTools → Réseau), soit les lignes ory_session_* et csrftoken depuis DevTools → Application → Cookies — les deux formats fonctionnent."
+          }
+        }
+      }
+    },
+    "Single item (combined %)" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Un seul élément (pourcentage combiné)"
+          }
+        }
+      }
+    },
+    "Status bar items" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Éléments de la barre des menus"
+          }
+        }
+      }
+    },
+    "Status bar shows" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "La barre des menus affiche"
+          }
+        }
+      }
+    },
+    "The API key is missing, invalid, or expired." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "La clé API est manquante, invalide ou expirée."
+          }
+        }
+      }
+    },
+    "The key lacks the required permissions (an admin key is needed for usage endpoints)." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "La clé ne dispose pas des permissions requises (une clé admin est nécessaire pour les endpoints d'utilisation)."
+          }
+        }
+      }
+    },
+    "The key never leaves your Mac except to call the provider." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "La clé ne quitte jamais votre Mac, sauf pour appeler le fournisseur."
+          }
+        }
+      }
+    },
+    "The usage endpoint was not found for this account." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "L'endpoint d'utilisation est introuvable pour ce compte."
+          }
+        }
+      }
+    },
+    "Today: %@" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Aujourd'hui : %@"
+          }
+        }
+      }
+    },
+    "Untitled" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Sans titre"
+          }
+        }
+      }
+    },
+    "Updated %@" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Mis à jour %@"
+          }
+        }
+      }
+    },
+    "Usage is read from the login created by the Codex CLI (codex login). Nothing to paste." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "L'utilisation est lue depuis la connexion créée par le CLI Codex (codex login). Rien à coller."
+          }
+        }
+      }
+    },
+    "usage window" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "fenêtre d'utilisation"
+          }
+        }
+      }
+    },
+    "Used as a fallback when the organization has no configured monthly spend limit." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Utilisé comme solution de repli lorsque l'organisation n'a pas de limite mensuelle configurée."
+          }
+        }
+      }
+    },
+    "Uses the Anthropic Admin API (admin key, starts with sk-ant-admin) to read month-to-date spend." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Utilise l'API Admin d'Anthropic (clé admin, commençant par sk-ant-admin) pour lire les dépenses du mois en cours."
+          }
+        }
+      }
+    },
+    "Uses the Mistral Admin API to read month-to-date spend and the organization spend limit." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Utilise l'API Admin de Mistral pour lire les dépenses du mois en cours et la limite de dépenses de l'organisation."
+          }
+        }
+      }
+    },
+    "Uses the OpenAI Admin API (admin key, starts with sk-admin-) to read month-to-date spend." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Utilise l'API Admin d'OpenAI (clé admin, commençant par sk-admin-) pour lire les dépenses du mois en cours."
+          }
+        }
+      }
+    },
+    "weekly window" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "fenêtre hebdomadaire"
+          }
+        }
+      }
+    },
+    "monthly plan" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "forfait mensuel"
+          }
+        }
+      }
+    }
+  },
+  "version" : "1.0"
+}

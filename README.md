@@ -4,7 +4,9 @@ A macOS status bar app that shows how much usage you have left with your LLM pro
 
 The status bar shows the remaining percentage at a glance. Click it for the full picture: every configured account with a progress bar, percentage remaining, spend against budget, and the time until the quota resets.
 
-Built with SwiftUI (`MenuBarExtra` + a native `Settings` scene), targeting the latest macOS (27+), and using Xcode's new JSON project format (`project.xcproj` — no `project.pbxproj`).
+Built with SwiftUI, targeting the latest macOS (27+), and using Xcode's new JSON project format (`project.xcproj` — no `project.pbxproj`). Available in English and French (the app follows the system language).
+
+Licensed under the [MIT License](LICENSE).
 
 ## Providers
 

@@ -210,12 +210,12 @@ private struct AccountRowView: View {
     }
 
     private func resetText(for date: Date?) -> String {
-        guard let date else { return "No reset" }
+        guard let date else { return String(localized: "No reset") }
         let formatter = DateComponentsFormatter()
         formatter.unitsStyle = .abbreviated
         formatter.allowedUnits = [.day, .hour, .minute]
         let interval = date.timeIntervalSince(Date())
-        guard let text = formatter.string(from: interval) else { return "Resets soon" }
-        return "Resets in \(text)"
+        guard let text = formatter.string(from: interval) else { return String(localized: "Resets soon") }
+        return String(localized: "Resets in \(text)")
     }
 }

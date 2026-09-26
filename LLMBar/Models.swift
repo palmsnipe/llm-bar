@@ -14,7 +14,7 @@ enum ProviderKind: String, Codable, CaseIterable, Identifiable {
         switch self {
         case .openai: "OpenAI"
         case .anthropic: "Anthropic"
-        case .mistral: "Mistral (Admin API)"
+        case .mistral: String(localized: "Mistral (Admin API)")
         case .mistralVibe: "Mistral (Vibe)"
         case .openrouter: "OpenRouter"
         case .chatgpt: "ChatGPT (Codex)"
@@ -55,17 +55,17 @@ enum ProviderKind: String, Codable, CaseIterable, Identifiable {
     var helpText: String {
         switch self {
         case .openai:
-            "Uses the OpenAI Admin API (admin key, starts with sk-admin-) to read month-to-date spend."
+            String(localized: "Uses the OpenAI Admin API (admin key, starts with sk-admin-) to read month-to-date spend.")
         case .anthropic:
-            "Uses the Anthropic Admin API (admin key, starts with sk-ant-admin) to read month-to-date spend."
+            String(localized: "Uses the Anthropic Admin API (admin key, starts with sk-ant-admin) to read month-to-date spend.")
         case .mistral:
-            "Uses the Mistral Admin API to read month-to-date spend and the organization spend limit."
+            String(localized: "Uses the Mistral Admin API to read month-to-date spend and the organization spend limit.")
         case .mistralVibe:
-            "Reads your Vibe plan's monthly usage from the Mistral console. The Vibe CLI's key (~/.vibe/.env) identifies the account; the usage percentage itself needs a one-time console.mistral.ai session pasted below."
+            String(localized: "Reads your Vibe plan's monthly usage from the Mistral console. The Vibe CLI's key (~/.vibe/.env) identifies the account; the usage percentage itself needs a one-time console.mistral.ai session pasted below.")
         case .openrouter:
-            "Reads the spending cap and remaining credits of your OpenRouter API key."
+            String(localized: "Reads the spending cap and remaining credits of your OpenRouter API key.")
         case .chatgpt:
-            "Reads your ChatGPT plan's Codex usage windows (5-hour and weekly) using the login stored by the Codex CLI. No key needed."
+            String(localized: "Reads your ChatGPT plan's Codex usage windows (5-hour and weekly) using the login stored by the Codex CLI. No key needed.")
         }
     }
 }
@@ -95,7 +95,7 @@ extension UsageUnit {
     func usedText(used: Double, limit: Double) -> String {
         switch self {
         case .percent:
-            return "\(Int(used.rounded()))% of the window used"
+            return String(localized: "\(Int(used.rounded()))% of the window used")
         case let .currency(code):
             let formatter = NumberFormatter()
             formatter.numberStyle = .currency
@@ -106,7 +106,7 @@ extension UsageUnit {
             formatter.maximumFractionDigits = min(used.magnitude, limit.magnitude) < 10 ? 2 : 0
             let used = formatter.string(from: NSNumber(value: used)) ?? ""
             let limit = formatter.string(from: NSNumber(value: limit)) ?? ""
-            return "\(used) of \(limit) used"
+            return String(localized: "\(used) of \(limit) used")
         }
     }
 }
@@ -175,8 +175,8 @@ enum DisplayMode: String, Codable, CaseIterable, Identifiable {
 
     var displayName: String {
         switch self {
-        case .lowestRemaining: "Lowest remaining across accounts"
-        case .averageRemaining: "Average remaining across accounts"
+        case .lowestRemaining: String(localized: "Lowest remaining across accounts")
+        case .averageRemaining: String(localized: "Average remaining across accounts")
         }
     }
 }
@@ -192,8 +192,8 @@ enum StatusBarMode: String, Codable, CaseIterable, Identifiable {
 
     var displayName: String {
         switch self {
-        case .combined: "Single item (combined %)"
-        case .perAccount: "One item per account"
+        case .combined: String(localized: "Single item (combined %)")
+        case .perAccount: String(localized: "One item per account")
         }
     }
 }

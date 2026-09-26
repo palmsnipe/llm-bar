@@ -17,30 +17,30 @@ enum ProviderError: LocalizedError, Equatable {
         case let .http(status, provider, body):
             let hint: String
             switch status {
-            case 401: hint = "The API key is missing, invalid, or expired."
-            case 403: hint = "The key lacks the required permissions (an admin key is needed for usage endpoints)."
-            case 404: hint = "The usage endpoint was not found for this account."
+            case 401: hint = String(localized: "The API key is missing, invalid, or expired.")
+            case 403: hint = String(localized: "The key lacks the required permissions (an admin key is needed for usage endpoints).")
+            case 404: hint = String(localized: "The usage endpoint was not found for this account.")
             default: hint = body
             }
-            return "\(provider): HTTP \(status). \(hint)"
+            return String(localized: "\(provider): HTTP \(status). \(hint)")
         case .missingKey:
-            return "No API key set. Add one in Settings."
+            return String(localized: "No API key set. Add one in Settings.")
         case .missingBudget:
-            return "No monthly budget set. Add one in Settings."
+            return String(localized: "No monthly budget set. Add one in Settings.")
         case .missingLogin:
-            return "No local login found. Install the CLI and sign in (codex login, or vibe setup)."
+            return String(localized: "No local login found. Install the CLI and sign in (codex login, or vibe setup).")
         case .missingConsoleSession:
-            return "Mistral (Vibe): usage needs a console session. Sign in at admin.mistral.ai in your browser, copy the Cookie header of any request there, and paste it in Settings."
+            return String(localized: "Mistral (Vibe): usage needs a console session. Sign in at admin.mistral.ai in your browser, copy the Cookie header of any request there, and paste it in Settings.")
         case .incompleteConsoleSession:
-            return "Mistral (Vibe): the pasted cookies must include an ory_session_* cookie and csrftoken. Copy the full Cookie header of a request to admin.mistral.ai."
+            return String(localized: "Mistral (Vibe): the pasted cookies must include an ory_session_* cookie and csrftoken. Copy the full Cookie header of a request to admin.mistral.ai.")
         case .consoleSessionRejected:
-            return "Mistral (Vibe): the console rejected this session. Sign in again at admin.mistral.ai and paste a fresh Cookie header in Settings."
+            return String(localized: "Mistral (Vibe): the console rejected this session. Sign in again at admin.mistral.ai and paste a fresh Cookie header in Settings.")
         case let .noUsageData(provider):
-            return "\(provider): no usage windows reported (is the plan active?)."
+            return String(localized: "\(provider): no usage windows reported (is the plan active?).")
         case let .unparsableResponse(provider):
-            return "\(provider): unexpected response format."
+            return String(localized: "\(provider): unexpected response format.")
         case let .unexpectedFormat(provider, body):
-            return "\(provider): unrecognized usage format — \(body)"
+            return String(localized: "\(provider): unrecognized usage format — \(body)")
         }
     }
 }
@@ -302,7 +302,7 @@ enum ProviderClient {
                 limit: limit,
                 resetDate: openRouterReset(from: keyInfo.limitReset),
                 unit: .currency("USD"),
-                detail: keyInfo.usageDaily.map { "Today: \(moneyString($0, code: "USD"))" }
+                detail: keyInfo.usageDaily.map { String(localized: "Today: \(moneyString($0, code: "USD"))") }
             )
         }
 
@@ -394,13 +394,13 @@ enum ProviderClient {
                         limit: vibe.initialBudget,
                         resetDate: vibe.resetAt ?? nextMonthStart(),
                         unit: .currency(vibe.currency),
-                        label: "monthly plan",
+                        label: String(localized: "monthly plan"),
                         meters: budgets.api.map { api in
                             [UsageMeter(
                                 used: api.usedAmount,
                                 limit: api.initialBudget,
                                 unit: .currency(api.currency),
-                                label: "Included API",
+                                label: String(localized: "Included API"),
                                 resetDate: api.resetAt
                             )]
                         } ?? []
@@ -457,7 +457,7 @@ enum ProviderClient {
             limit: 100,
             resetDate: json.resetAt.flatMap(iso8601Date),
             unit: .percent,
-            label: "monthly plan"
+            label: String(localized: "monthly plan")
         )
     }
 
@@ -646,16 +646,16 @@ enum ProviderClient {
 
     private static func windowLabel(_ seconds: Double?) -> String {
         switch seconds {
-        case 604_800: return "weekly window"
-        case 18_000: return "5h window"
+        case 604_800: return String(localized: "weekly window")
+        case 18_000: return String(localized: "5h window")
         default: break
         }
-        guard let seconds, seconds > 0 else { return "usage window" }
+        guard let seconds, seconds > 0 else { return String(localized: "usage window") }
         let formatter = DateComponentsFormatter()
         formatter.unitsStyle = .abbreviated
         formatter.allowedUnits = [.day, .hour, .minute]
         let text = formatter.string(from: seconds) ?? "usage"
-        return "\(text) window"
+        return String(localized: "\(text) window")
     }
 
     /// Loads the OAuth token written by `codex login`.
@@ -850,7 +850,7 @@ enum ProviderClient {
         guard spend > 0 else { return nil }
         let dayOfMonth = Calendar.current.component(.day, from: Date())
         let perDay = spend / Double(max(dayOfMonth, 1))
-        return "Pace: ~\(moneyString(perDay, code: code)) per day"
+        return String(localized: "Pace: ~\(moneyString(perDay, code: code)) per day")
     }
 
     private static func monthToDateRange() -> (start: Date, now: Date) {

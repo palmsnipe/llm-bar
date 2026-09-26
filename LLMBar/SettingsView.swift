@@ -98,7 +98,7 @@ struct SettingsView: View {
         private var rowSubtitle: String {
             var parts = [account.provider.displayName]
             if account.autoDetected == true {
-                parts.append("detected automatically")
+                parts.append(String(localized: "detected automatically"))
             }
             return parts.joined(separator: " · ")
         }
@@ -220,29 +220,28 @@ struct AccountEditor: View {
 
     private var keyFooter: String {
         if provider == .mistralVibe {
-            let stored = !isNew && model.consoleCookies(for: account) != nil
-            let instructions = "Sign in at admin.mistral.ai, then either copy a request's Cookie header (DevTools → Network), or the ory_session_* and csrftoken rows from DevTools → Application → Cookies — both paste formats work."
-            return stored
-                ? "A console session is stored in the Keychain. \(instructions) Paste a new one only to replace it."
-                : instructions
+            if !isNew, model.consoleCookies(for: account) != nil {
+                return String(localized: "A console session is stored in the Keychain. Enter a new one only to replace it: sign in at admin.mistral.ai, then copy the Cookie header of any request, or the ory_session_* and csrftoken rows from DevTools → Application → Cookies.")
+            }
+            return String(localized: "Sign in at admin.mistral.ai, then either copy a request's Cookie header (DevTools → Network), or the ory_session_* and csrftoken rows from DevTools → Application → Cookies — both paste formats work.")
         }
         if provider == .chatgpt {
-            return "Usage is read from the login created by the Codex CLI (codex login). Nothing to paste."
+            return String(localized: "Usage is read from the login created by the Codex CLI (codex login). Nothing to paste.")
         }
         if !isNew, model.apiKey(for: account) != nil {
-            return "A key is stored in the Keychain. Enter a new one only to replace it."
+            return String(localized: "A key is stored in the Keychain. Enter a new one only to replace it.")
         }
-        return "The key never leaves your Mac except to call the provider."
+        return String(localized: "The key never leaves your Mac except to call the provider.")
     }
 
     private var budgetHelp: String {
         switch provider {
         case .openai:
-            "OpenAI does not expose your organization budget, so month-to-date spend is measured against this budget."
+            String(localized: "OpenAI does not expose your organization budget, so month-to-date spend is measured against this budget.")
         case .anthropic:
-            "Anthropic does not expose your budget, so month-to-date spend is measured against this budget."
+            String(localized: "Anthropic does not expose your budget, so month-to-date spend is measured against this budget.")
         case .mistral:
-            "Used as a fallback when the organization has no configured monthly spend limit."
+            String(localized: "Used as a fallback when the organization has no configured monthly spend limit.")
         case .mistralVibe, .openrouter, .chatgpt:
             ""
         }

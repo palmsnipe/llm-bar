@@ -20,7 +20,7 @@ enum AppSettings {
             rootView: SettingsView().environment(model)
         )
         let window = NSWindow(contentViewController: hostingController)
-        window.title = "LLM Bar Settings"
+        window.title = String(localized: "LLM Bar Settings")
         window.styleMask = [.titled, .closable, .miniaturizable]
         window.setContentSize(NSSize(width: 580, height: 470))
         window.isReleasedWhenClosed = false
