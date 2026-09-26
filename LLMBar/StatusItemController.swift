@@ -120,24 +120,30 @@ final class StatusItemController: NSObject {
     /// secondary meters stack one line per metric, with the line height and
     /// baseline offset needed to fit the menu bar's fixed height.
     private static func title(from lines: [String]) -> NSAttributedString {
-        let string = lines.prefix(2).joined(separator: "\n")
-        if lines.count <= 1 {
+        guard lines.count > 1, let first = lines.first, let second = lines.dropFirst().first else {
             return NSAttributedString(
-                string: string,
+                string: lines.first ?? "",
                 attributes: [.font: NSFont.menuBarFont(ofSize: 0)]
             )
         }
+
         let paragraph = NSMutableParagraphStyle()
         paragraph.maximumLineHeight = 10
         paragraph.alignment = .left
-        return NSAttributedString(
-            string: string,
-            attributes: [
-                .paragraphStyle: paragraph,
-                .font: NSFont.monospacedDigitSystemFont(ofSize: 10, weight: .regular),
-                .baselineOffset: -5,
-            ]
-        )
+
+        let bold = NSFont.monospacedDigitSystemFont(ofSize: 10, weight: .bold)
+        let regular = NSFont.monospacedDigitSystemFont(ofSize: 10, weight: .regular)
+
+        let attributed = NSMutableAttributedString()
+        attributed.append(NSAttributedString(
+            string: first,
+            attributes: [.paragraphStyle: paragraph, .font: bold, .baselineOffset: -5]
+        ))
+        attributed.append(NSAttributedString(
+            string: "\n" + second,
+            attributes: [.paragraphStyle: paragraph, .font: regular, .baselineOffset: -5]
+        ))
+        return attributed
     }
 
     // MARK: - Dropdown popover

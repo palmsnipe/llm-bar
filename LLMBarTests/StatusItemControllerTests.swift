@@ -58,8 +58,39 @@ struct StatusItemControllerTests {
         #expect(controller.statusButtons.count == 1)
     }
 
-    @Test func clickingStatusItemSizesPopoverContent() {
+    @Test func twoLineItemsBoldTheFirstLine() {
         let model = freshModel()
+        model.statusBarMode = .perAccount
+        let account = Account(name: "Vibe", provider: .mistralVibe, enabled: true)
+        let snapshot = UsageSnapshot(
+            used: 20, limit: 150,
+            meters: [UsageMeter(used: 0.47, limit: 15, unit: .currency("USD"),
+                                label: "Included API", resetDate: nil)]
+        )
+        model.accounts = [account]
+        model.states = [account.id: .loaded(snapshot)]
+
+        let controller = StatusItemController(model: model)
+        guard let title = controller.statusButtons.first?.attributedTitle else {
+            Issue.record("expected an attributed title")
+            return
+        }
+
+        let firstLine = (title.string as NSString).range(of: "\n")
+        guard firstLine.location != NSNotFound else {
+            Issue.record("expected a two-line title")
+            return
+        }
+
+        let boldFont = title.attribute(.font, at: 0, effectiveRange: nil) as? NSFont
+        #expect(boldFont?.fontDescriptor.symbolicTraits.contains(.bold) == true)
+
+        let secondLineStart = firstLine.location + 1
+        let regularFont = title.attribute(.font, at: secondLineStart, effectiveRange: nil) as? NSFont
+        #expect(regularFont?.fontDescriptor.symbolicTraits.contains(.bold) == false)
+    }
+
+    @Test func clickingStatusItemSizesPopoverContent() {        let model = freshModel()
         let account = Account(name: "A", provider: .mistralVibe, enabled: true)
         model.accounts = [account]
         model.states = [account.id: .loaded(UsageSnapshot(used: 20, limit: 100))]
