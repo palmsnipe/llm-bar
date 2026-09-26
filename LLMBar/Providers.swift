@@ -559,6 +559,7 @@ enum ProviderClient {
             let usedPercent: Double?
             let resetAt: Double?
             let resetAfterSeconds: Double?
+            let limitWindowSeconds: Double?
         }
         struct RateLimit: Decodable {
             let primaryWindow: Window?
@@ -592,8 +593,8 @@ enum ProviderClient {
         let decoded = try decoder.decode(ChatGPTUsageResponse.self, from: data)
 
         let windows: [(UsageSnapshot, String)] = [
-            windowSnapshot(decoded.rateLimit?.primaryWindow, label: "5h window"),
-            windowSnapshot(decoded.rateLimit?.secondaryWindow, label: "weekly window"),
+            windowSnapshot(decoded.rateLimit?.primaryWindow),
+            windowSnapshot(decoded.rateLimit?.secondaryWindow),
         ].compactMap { $0 }
 
         guard !windows.isEmpty else {
@@ -614,7 +615,7 @@ enum ProviderClient {
         return snapshot
     }
 
-    private static func windowSnapshot(_ window: ChatGPTUsageResponse.Window?, label: String)
+    private static func windowSnapshot(_ window: ChatGPTUsageResponse.Window?)
         -> (UsageSnapshot, String)?
     {
         guard let window, let usedPercent = window.usedPercent else { return nil }
@@ -627,6 +628,10 @@ enum ProviderClient {
         } else {
             resetDate = nil
         }
+        // The backend only names window slots (primary/secondary), not
+        // durations; the label comes from limit_window_seconds, since a
+        // weekly quota can sit in either slot depending on the plan.
+        let label = windowLabel(window.limitWindowSeconds)
         return (
             UsageSnapshot(
                 used: used,
@@ -637,6 +642,20 @@ enum ProviderClient {
             ),
             label
         )
+    }
+
+    private static func windowLabel(_ seconds: Double?) -> String {
+        switch seconds {
+        case 604_800: return "weekly window"
+        case 18_000: return "5h window"
+        default: break
+        }
+        guard let seconds, seconds > 0 else { return "usage window" }
+        let formatter = DateComponentsFormatter()
+        formatter.unitsStyle = .abbreviated
+        formatter.allowedUnits = [.day, .hour, .minute]
+        let text = formatter.string(from: seconds) ?? "usage"
+        return "\(text) window"
     }
 
     /// Loads the OAuth token written by `codex login`.

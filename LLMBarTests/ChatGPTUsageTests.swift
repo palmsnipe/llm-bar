@@ -56,7 +56,7 @@ struct ChatGPTTests {
             Fixtures.ok("""
             {"plan_type":"pro","rate_limit":{
               "primary_window":null,
-              "secondary_window":{"used_percent":100.0,"reset_after_seconds":7200}
+              "secondary_window":{"used_percent":100.0,"reset_after_seconds":7200,"limit_window_seconds":604800}
             }}
             """)
         }
@@ -66,6 +66,28 @@ struct ChatGPTTests {
         #expect(snapshot.used == 100)
         #expect(snapshot.remainingPercent == 0)
         #expect(snapshot.label == "weekly window")
+    }
+
+    /// Pro plans currently report the weekly quota in the primary slot with
+    /// no 5-hour window; the label must come from the window duration, not
+    /// from the slot position.
+    @Test func weeklyOnlyProPlanIsNotLabeledAsFiveHour() async throws {
+        Fixtures.activate()
+        let resetAt = Date().addingTimeInterval(86_400).timeIntervalSince1970
+        Fixtures.route("/backend-api/wham/usage") { _ in
+            Fixtures.ok("""
+            {"plan_type":"pro","rate_limit":{
+              "primary_window":{"used_percent":42.0,"reset_at":\(resetAt),"limit_window_seconds":604800},
+              "secondary_window":null
+            }}
+            """)
+        }
+
+        let snapshot = try await ProviderClient.fetchChatGPT(authFileURL: try writeAuthFile())
+
+        #expect(snapshot.used == 42)
+        #expect(snapshot.label == "weekly window")
+        #expect(snapshot.meters.isEmpty)
     }
 
     @Test func missingCodexLoginIsReported() async {
