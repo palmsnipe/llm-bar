@@ -92,6 +92,12 @@
           ]
         },
         {
+          "path": "Assets.xcassets",
+          "target-membership": [
+            "LLMBar/resources"
+          ]
+        },
+        {
           "kind": "group",
           "path": "Resources",
           "children": [
@@ -195,6 +201,9 @@
       "build-settings": {
         "PRODUCT_BUNDLE_IDENTIFIER": "com.arcinix.llmbar",
         "PRODUCT_NAME": "LLMBar",
+        "MARKETING_VERSION": "1.0",
+        "CURRENT_PROJECT_VERSION": "1",
+        "ASSETCATALOG_COMPILER_APPICON_NAME": "AppIcon",
         "DEVELOPMENT_TEAM": "2NY568YU7U",
         "CODE_SIGN_STYLE": "Automatic",
         "SDKROOT": "macosx",
@@ -203,8 +212,6 @@
         "INFOPLIST_FILE": "LLMBar/Info.plist",
         "GENERATE_INFOPLIST_FILE": "NO",
         "SUPPORTED_PLATFORMS": "macosx",
-        "COMBINE_HIDPI_IMAGES": "YES",
-        "DEVELOPMENT_ASSET_PATHS": "",
         "ENABLE_HARDENED_RUNTIME": "YES"
       }
     },

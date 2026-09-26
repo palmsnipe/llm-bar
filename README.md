@@ -70,6 +70,23 @@ The app runs as a menu bar agent (`LSUIElement`) — no Dock icon. Launch at log
 
 Provider logos are monochrome template SVGs: Anthropic, Mistral, and OpenRouter from [CodexBar](https://github.com/steipete/CodexBar) by Peter Steinberger (MIT), and the OpenAI mark from [simple-icons](https://simpleicons.org) (CC0). The Mistral (Vibe) and ChatGPT (Codex) provider designs follow CodexBar's research into those backends.
 
+## Release build
+
+```sh
+xcodebuild build -project LLMBar.xcodeproj -scheme LLMBar \
+  -configuration Release -derivedDataPath build
+open build/Build/Products/Release/LLMBar.app
+```
+
+The Release app is optimized (~1.4 MB) and signed with the team. For a distributable archive:
+
+```sh
+xcodebuild archive -project LLMBar.xcodeproj -scheme LLMBar \
+  -archivePath build/LLMBar.xcarchive
+```
+
+Versions come from `MARKETING_VERSION` / `CURRENT_PROJECT_VERSION` in the project settings (bump `MARKETING_VERSION` for a new release).
+
 ## Tests
 
 ```sh

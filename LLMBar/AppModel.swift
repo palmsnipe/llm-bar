@@ -28,7 +28,6 @@ final class AppModel {
     private(set) var isRefreshing = false
 
     /// Published clock so reset countdowns update while the menu is open.
-    private(set) var now = Date()
 
     var refreshIntervalMinutes: Int {
         didSet {
@@ -66,7 +65,6 @@ final class AppModel {
     private static let defaultInterval = 15
 
     private var timer: Timer?
-    private var clockTimer: Timer?
     private var refreshTask: Task<Void, Never>?
 
     init(defaults: UserDefaults = .standard, detector: LoginDetector = .standard) {
@@ -87,7 +85,6 @@ final class AppModel {
         addAutoDetectedAccounts()
         refresh()
         restartTimer()
-        startClock()
     }
 
     /// Creates accounts for local CLI logins found on this machine
@@ -215,14 +212,6 @@ final class AppModel {
         }
     }
 
-    private func startClock() {
-        clockTimer?.invalidate()
-        clockTimer = Timer.scheduledTimer(withTimeInterval: 30, repeats: true) { [weak self] _ in
-            Task { @MainActor in
-                self?.now = Date()
-            }
-        }
-    }
 
     // MARK: - Status bar
 
