@@ -28,7 +28,7 @@ How "remaining" is computed:
 
 - **OpenAI / Anthropic** do not expose your budget through the API, so spend is measured against a monthly budget you set in Settings. Resets at the start of the next calendar month.
 - **Mistral (Admin API)** reports the organization spend limit; your Settings budget is used as a fallback if none is configured (the Admin API is currently an enterprise-tier preview, so the app parses its responses defensively).
-- **Mistral (Vibe)** reads the plan's monthly usage percentage from the console's `billing.vibeUsage` tRPC endpoint — the same call the usage page and CodexBar make (the older `vibe-usage` REST path no longer exists). Mistral only exposes it to a browser session: sign in at [admin.mistral.ai](https://admin.mistral.ai), then paste either a request's `Cookie` header (DevTools → Network) or the `ory_session_*` and `csrftoken` rows from DevTools → Application → Cookies into the account's "Console cookies" field in Settings — both formats work. Only those two cookies are sent; the value is stored in the Keychain and lasts until the session expires.
+- **Mistral (Vibe)** reads the plan's included monthly allowances from the [subscription page](https://admin.mistral.ai/subscription) (embedded in its Next.js flight data, like CodexBar parses it): the Vibe Code allowance drives the row — used amount, limit, and the exact reset date — with the included API allowance as a detail line. If that page cannot be parsed, it falls back to the console's `billing.vibeUsage` tRPC percentage. Both need a browser session: sign in at [admin.mistral.ai](https://admin.mistral.ai), then paste either a request's `Cookie` header (DevTools → Network) or the `ory_session_*` and `csrftoken` rows from DevTools → Application → Cookies into the account's "Console cookies" field in Settings — both formats work. Only those two cookies are sent; the value is stored in the Keychain and lasts until the session expires.
 - **OpenRouter** uses the key's spending cap when one is set (with its reset schedule), otherwise the prepaid credit balance.
 - **ChatGPT** subscriptions (Plus/Pro) have no official usage API. Like [CodexBar](https://github.com/steipete/CodexBar), the app reads the OAuth token stored by the Codex CLI (`~/.codex/auth.json`) and shows the tighter of the two quota windows. One-time setup:
 
@@ -67,7 +67,7 @@ The app runs as a menu bar agent (`LSUIElement`) — no Dock icon. Launch at log
 
 ## Attribution
 
-Provider logos (`LLMBar/Resources/*.svg`) come from [CodexBar](https://github.com/steipete/CodexBar) by Peter Steinberger, MIT License. The Mistral (Vibe) and ChatGPT (Codex) provider designs follow CodexBar's research into those backends.
+Provider logos are monochrome template SVGs: Anthropic, Mistral, and OpenRouter from [CodexBar](https://github.com/steipete/CodexBar) by Peter Steinberger (MIT), and the OpenAI mark from [simple-icons](https://simpleicons.org) (CC0). The Mistral (Vibe) and ChatGPT (Codex) provider designs follow CodexBar's research into those backends.
 
 ## Tests
 

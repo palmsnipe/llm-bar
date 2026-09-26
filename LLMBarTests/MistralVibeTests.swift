@@ -13,37 +13,92 @@ struct MistralVibeTests {
     "reset_at":"2026-10-01T00:00:00Z","payg_enabled":false}}}}]
     """
 
-    /// The console tRPC endpoint: only csrftoken and ory_session_* cookies
-    /// are forwarded, with the X-CSRFToken header derived from csrftoken.
-    @Test func monthlyPercentageWithConsoleCookies() async throws {
+    /// Builds the same HTML the subscription page ships: the allowance
+    /// object wrapped in a Next.js flight push chunk.
+    private func subscriptionHTML(
+        apiUsed: Double = 0.47, apiTotal: Double = 15,
+        vibeUsed: Double = 9.78, vibeTotal: Double = 150,
+        resetAt: String = "2026-10-01T00:00:00Z"
+    ) throws -> String {
+        let apiPercentage = apiUsed / apiTotal * 100
+        let vibePercentage = vibeUsed / vibeTotal * 100
+        let budgetJSON = """
+        {"api_budget":{"usage_percentage":\(apiPercentage),"initial_budget":\(apiTotal),\
+        "currency":"USD","reset_at":"\(resetAt)"},\
+        "vibe_budget":{"usage_percentage":\(vibePercentage),"initial_budget":\(vibeTotal),\
+        "currency":"USD","reset_at":"\(resetAt)"}}
+        """
+        let chunk = "9:{\"budget\":" + budgetJSON + "}"
+        let pushData = try JSONSerialization.data(withJSONObject: [1, chunk])
+        return "<script>self.__next_f.push(\(String(data: pushData, encoding: .utf8)!))</script>"
+    }
+
+    @Test func subscriptionAllowancesAreTheRichestSource() async throws {
         Fixtures.activate()
-        Fixtures.route("/api-ui/trpc/billing.vibeUsage") { request in
-            #expect(request.url!.host == "console.mistral.ai")
-            #expect(request.value(forHTTPHeaderField: "Accept") == "*/*")
-            let cookie = request.value(forHTTPHeaderField: "Cookie") ?? ""
-            #expect(cookie.contains("ory_session_admin=abc"))
-            #expect(cookie.contains("csrftoken=csrf-token-1"))
-            #expect(!cookie.contains("other=x"))
-            #expect(request.value(forHTTPHeaderField: "X-CSRFToken") == "csrf-token-1")
+        let html = try subscriptionHTML()
+        Fixtures.route("/subscription") { request in
+            #expect(request.url!.host == "admin.mistral.ai")
+            #expect(request.value(forHTTPHeaderField: "Cookie")?.contains("ory_session_admin=abc") == true)
+            return Fixtures.ok(html)
+        }
+        Fixtures.route("/api-ui/trpc/billing.vibeUsage") { _ in
+            Issue.record("the tRPC endpoint should not be reached when the subscription page parses")
             return Fixtures.ok(trPCBody)
         }
 
         let snapshot = try await ProviderClient.fetch(
             account: account(),
             apiKey: nil,
-            consoleCookies: "ory_session_admin=abc; csrftoken=csrf-token-1; other=x")
+            consoleCookies: "ory_session_admin=abc; csrftoken=csrf-token-1")
 
-        #expect(snapshot.used == 40)
-        #expect(snapshot.limit == 100)
-        #expect(snapshot.remainingPercent == 60)
-        #expect(snapshot.unit == .percent)
+        #expect(abs(snapshot.used - 9.78) < 0.01)
+        #expect(snapshot.limit == 150)
+        #expect(snapshot.remainingPercent == 93)
+        if case let .currency(code) = snapshot.unit {
+            #expect(code == "USD")
+        } else {
+            Issue.record("expected currency unit")
+        }
         #expect(snapshot.label == "monthly plan")
         let expectedReset = ISO8601DateFormatter().date(from: "2026-10-01T00:00:00Z")!
         #expect(snapshot.resetDate == expectedReset)
+        #expect(snapshot.detail?.contains("Included API") == true)
+        #expect(snapshot.detail?.contains("0.47") == true)
+        #expect(snapshot.detail?.contains("15") == true)
+    }
+
+    @Test func percentageEndpointIsFallbackWhenSubscriptionHasNoBudget() async throws {
+        Fixtures.activate()
+        Fixtures.route("/subscription") { _ in
+            Fixtures.ok("<html><script>self.__next_f.push([1,\"3:no budget here\"])</script></html>")
+        }
+        Fixtures.route("/api-ui/trpc/billing.vibeUsage") { _ in
+            Fixtures.ok(trPCBody)
+        }
+
+        let snapshot = try await ProviderClient.fetch(
+            account: account(),
+            apiKey: nil,
+            consoleCookies: "ory_session_admin=abc; csrftoken=t")
+        #expect(snapshot.used == 40)
+        #expect(snapshot.unit == .percent)
+    }
+
+    @Test func subscriptionBudgetParsingHandlesFlightChunks() throws {
+        let html = try subscriptionHTML(apiUsed: 0.47, vibeUsed: 9.78)
+        let budgets = ProviderClient.parseSubscriptionBudgets(html: html)
+
+        #expect(abs((budgets?.api?.usedAmount ?? -1) - 0.47) < 0.01)
+        #expect(budgets?.api?.initialBudget == 15)
+        #expect(abs((budgets?.vibe?.usedAmount ?? -1) - 9.78) < 0.01)
+        #expect(budgets?.vibe?.initialBudget == 150)
+        #expect(budgets?.vibe?.currency == "USD")
+        #expect(budgets?.vibe?.resetAt != nil)
     }
 
     @Test func resetWithFractionalSecondsIsParsed() async throws {
         Fixtures.activate()
+        Fixtures.route("/subscription") { _ in (404, "not found") }
         Fixtures.route("/api-ui/trpc/billing.vibeUsage") { _ in
             Fixtures.ok(#"[{"result":{"data":{"json":{"usage_percentage":10.0,"reset_at":"2026-10-01T00:00:00.123Z"}}}}]"#)
         }
@@ -65,38 +120,9 @@ struct MistralVibeTests {
         }
     }
 
-    /// Users often paste DevTools' cookie table (name, value, domain, expiry,
-    /// size, flags, SameSite) instead of a Cookie request header; both work.
-    @Test func devToolsCookieTablePasteIsAccepted() async throws {
-        Fixtures.activate()
-        Fixtures.route("/api-ui/trpc/billing.vibeUsage") { request in
-            let cookie = request.value(forHTTPHeaderField: "Cookie") ?? ""
-            #expect(cookie.contains("ory_session_admin=dummy+value=="))
-            #expect(cookie.contains("csrftoken=token-1"))
-            #expect(!cookie.contains("admin.mistral.ai"))
-            #expect(!cookie.contains("2027-06-30"))
-            return Fixtures.ok(trPCBody)
-        }
-
-        let tablePaste = [
-            "csrf_token_abc123\tdummy-not-used\t.mistral.ai\t/\t2027-06-30, 9:32:57 AM\t119 B\t\u{2713}\t\u{2713}\tLax",
-            "csrftoken\ttoken-1\tadmin.mistral.ai\t/\tSession\t41 B\t\u{2713}\t\tStrict",
-            "ory_session_admin\t\"dummy+value==\"\t.mistral.ai\t/\t2026-12-24, 4:43:53 PM\t458 B\t\u{2713}\t\u{2713}\tLax",
-        ].joined(separator: "\n")
-
-        let snapshot = try await ProviderClient.fetch(
-            account: account(), apiKey: nil, consoleCookies: tablePaste)
-        #expect(snapshot.used == 40)
-    }
-
-    @Test func headerFormatIsStillAccepted() {
-        let normalized = ProviderClient.normalizeCookieHeader("ory_session_admin=abc; csrftoken=t; other=x")
-        #expect(normalized == "ory_session_admin=abc; csrftoken=t; other=x")
-    }
-
     @Test func rejectedSessionSurfacesActionableError() async {
         Fixtures.activate()
-        Fixtures.route("/api-ui/trpc/billing.vibeUsage") { _ in (401, #"{"detail":"Unauthorized"}"#) }
+        Fixtures.route("/subscription") { _ in (401, #"{"detail":"Unauthorized"}"#) }
 
         await #expect(throws: ProviderError.consoleSessionRejected) {
             _ = try await ProviderClient.fetch(
@@ -144,6 +170,7 @@ struct MistralVibeTests {
 
     @Test func unrecognizedResponseSurfacesBodySnippet() async {
         Fixtures.activate()
+        Fixtures.route("/subscription") { _ in (200, "<html>plain page, no flight data</html>") }
         Fixtures.route("/api-ui/trpc/billing.vibeUsage") { _ in
             Fixtures.ok(#"{"error":"something_changed"}"#)
         }
@@ -163,6 +190,35 @@ struct MistralVibeTests {
         } catch {
             Issue.record("unexpected error type: \(error)")
         }
+    }
+
+    /// Users often paste DevTools' cookie table (name, value, domain, expiry,
+    /// size, flags, SameSite) instead of a Cookie request header; both work.
+    @Test func devToolsCookieTablePasteIsAccepted() async throws {
+        Fixtures.activate()
+        let html = try subscriptionHTML()
+        Fixtures.route("/subscription") { request in
+            let cookie = request.value(forHTTPHeaderField: "Cookie") ?? ""
+            #expect(cookie.contains("ory_session_admin=dummy+value=="))
+            #expect(cookie.contains("csrftoken=token-1"))
+            #expect(!cookie.contains("admin.mistral.ai"))
+            return Fixtures.ok(html)
+        }
+
+        let tablePaste = [
+            "csrf_token_abc123\tdummy-not-used\t.mistral.ai\t/\t2027-06-30, 9:32:57 AM\t119 B\t\u{2713}\t\u{2713}\tLax",
+            "csrftoken\ttoken-1\tadmin.mistral.ai\t/\tSession\t41 B\t\u{2713}\t\tStrict",
+            "ory_session_admin\t\"dummy+value==\"\t.mistral.ai\t/\t2026-12-24, 4:43:53 PM\t458 B\t\u{2713}\t\u{2713}\tLax",
+        ].joined(separator: "\n")
+
+        let snapshot = try await ProviderClient.fetch(
+            account: account(), apiKey: nil, consoleCookies: tablePaste)
+        #expect(snapshot.limit == 150)
+    }
+
+    @Test func headerFormatIsStillAccepted() {
+        let normalized = ProviderClient.normalizeCookieHeader("ory_session_admin=abc; csrftoken=t; other=x")
+        #expect(normalized == "ory_session_admin=abc; csrftoken=t; other=x")
     }
 
     @Test func vibeKeyIsReadFromDotenv() throws {

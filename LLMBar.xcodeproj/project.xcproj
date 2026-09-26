@@ -95,7 +95,7 @@
               ]
             },
             {
-              "path": "codex.svg",
+              "path": "openai.svg",
               "target-membership": [
                 "LLMBar/resources"
               ]

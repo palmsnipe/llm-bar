@@ -45,7 +45,7 @@ enum ProviderKind: String, Codable, CaseIterable, Identifiable {
     /// Name of the bundled monochrome SVG resource, if one exists.
     var iconResourceName: String {
         switch self {
-        case .openai, .chatgpt: "codex"
+        case .openai, .chatgpt: "openai"
         case .anthropic: "claude"
         case .mistral, .mistralVibe: "mistral"
         case .openrouter: "openrouter"

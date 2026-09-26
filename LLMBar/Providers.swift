@@ -377,13 +377,44 @@ enum ProviderClient {
             else {
                 throw ProviderError.incompleteConsoleSession
             }
+            let cookie = "csrftoken=\(csrf); \(sessionPair)"
 
+            // The subscription page carries the included monthly allowances
+            // with amounts and an exact reset date — the richest source.
+            do {
+                let data = try await get(
+                    URL(string: "https://admin.mistral.ai/subscription")!,
+                    headers: ["Cookie": cookie, "Accept": "text/html"],
+                    provider: "Mistral (Vibe)")
+                if let html = String(data: data, encoding: .utf8),
+                   let budgets = parseSubscriptionBudgets(html: html),
+                   let vibe = budgets.vibe {
+                    return UsageSnapshot(
+                        used: vibe.usedAmount,
+                        limit: vibe.initialBudget,
+                        resetDate: vibe.resetAt ?? nextMonthStart(),
+                        unit: .currency(vibe.currency),
+                        label: "monthly plan",
+                        detail: budgets.api.map {
+                            "Included API: \(moneyString($0.usedAmount, code: $0.currency))"
+                                + " of \(moneyString($0.initialBudget, code: $0.currency))"
+                        }
+                    )
+                }
+            } catch let ProviderError.http(status, _, _) where status == 401 || status == 403 {
+                throw ProviderError.consoleSessionRejected
+            } catch {
+                // Fall through to the percentage endpoint.
+            }
+
+            // Otherwise the console's tRPC endpoint reports the bare
+            // monthly usage percentage.
             let data: Data
             do {
                 data = try await get(vibeUsageURL,
                                      headers: [
                                          "Accept": "*/*",
-                                         "Cookie": "csrftoken=\(csrf); \(sessionPair)",
+                                         "Cookie": cookie,
                                          "X-CSRFToken": csrf,
                                      ],
                                      provider: "Mistral (Vibe)")
@@ -620,6 +651,158 @@ enum ProviderClient {
         return FileManager.default
             .homeDirectoryForCurrentUser
             .appendingPathComponent(".codex/auth.json")
+    }
+
+    // MARK: - Mistral subscription allowances
+
+    struct MistralBudget {
+        var usagePercentage: Double
+        var initialBudget: Double
+        var currency: String
+        var resetAt: Date?
+
+        var usedAmount: Double {
+            initialBudget * usagePercentage / 100
+        }
+    }
+
+    struct MistralSubscriptionBudgets {
+        var api: MistralBudget?
+        var vibe: MistralBudget?
+    }
+
+    private struct RawBudget: Decodable {
+        let usagePercentage: Double
+        let initialBudget: Double
+        let currency: String
+        let resetAt: String?
+
+        enum CodingKeys: String, CodingKey {
+            case usagePercentage = "usage_percentage"
+            case initialBudget = "initial_budget"
+            case currency
+            case resetAt = "reset_at"
+        }
+    }
+
+    private static let flightPushMarker = Data("self.__next_f.push(".utf8)
+
+    /// The subscription page embeds the plan's included allowances (API and
+    /// Vibe Code) as a budget object inside Next.js flight data. The chunks
+    /// are JSON-encoded push arguments, so they are decoded before scanning.
+    static func parseSubscriptionBudgets(html: String) -> MistralSubscriptionBudgets? {
+        let payload = Data(joinedFlightPayload(html).utf8)
+        guard !payload.isEmpty else { return nil }
+
+        var api: MistralBudget?
+        var vibe: MistralBudget?
+        var cursor = payload.startIndex
+        let budgetMarker = Data("\"budget\":".utf8)
+
+        while cursor < payload.endIndex,
+              let markerRange = payload.range(of: budgetMarker, in: cursor..<payload.endIndex) {
+            var start = markerRange.upperBound
+            while start < payload.endIndex, isWhitespace(payload[start]) {
+                start = payload.index(after: start)
+            }
+            if start < payload.endIndex, payload[start] == UInt8(ascii: "{"),
+               let end = jsonContainerEnd(in: payload, from: start),
+               let object = try? JSONSerialization.jsonObject(
+                   with: payload.subdata(in: start..<end)) as? [String: Any] {
+                api = api ?? budget(from: object["api_budget"])
+                vibe = vibe ?? budget(from: object["vibe_budget"])
+            }
+            cursor = markerRange.upperBound
+        }
+
+        guard api != nil || vibe != nil else { return nil }
+        return MistralSubscriptionBudgets(api: api, vibe: vibe)
+    }
+
+    private static func budget(from value: Any?) -> MistralBudget? {
+        guard let dictionary = value as? [String: Any],
+              let data = try? JSONSerialization.data(withJSONObject: dictionary),
+              let raw = try? JSONDecoder().decode(RawBudget.self, from: data)
+        else { return nil }
+        guard raw.initialBudget > 0, raw.usagePercentage >= 0,
+              (raw.initialBudget * raw.usagePercentage / 100).isFinite
+        else { return nil }
+        return MistralBudget(
+            usagePercentage: raw.usagePercentage,
+            initialBudget: raw.initialBudget,
+            currency: raw.currency.trimmingCharacters(in: .whitespacesAndNewlines).uppercased(),
+            resetAt: raw.resetAt.flatMap(iso8601Date)
+        )
+    }
+
+    private static func joinedFlightPayload(_ html: String) -> String {
+        let data = Data(html.utf8)
+        var chunks: [String] = []
+        var cursor = data.startIndex
+
+        while cursor < data.endIndex,
+              let markerRange = data.range(of: flightPushMarker, in: cursor..<data.endIndex) {
+            var start = markerRange.upperBound
+            while start < data.endIndex, isWhitespace(data[start]) {
+                start = data.index(after: start)
+            }
+            guard start < data.endIndex, data[start] == UInt8(ascii: "[") else {
+                cursor = markerRange.upperBound
+                continue
+            }
+            guard let end = jsonContainerEnd(in: data, from: start),
+                  let array = try? JSONSerialization.jsonObject(
+                      with: data.subdata(in: start..<end)) as? [Any],
+                  array.count >= 2,
+                  (array[0] as? Int) == 1,
+                  let chunk = array[1] as? String
+            else {
+                cursor = start < data.endIndex ? data.index(after: start) : start
+                continue
+            }
+            chunks.append(chunk)
+            cursor = end
+        }
+        return chunks.joined()
+    }
+
+    private static func jsonContainerEnd(in data: Data, from start: Data.Index) -> Data.Index? {
+        var expectedClosers: [UInt8] = []
+        var inString = false
+        var escaped = false
+        var index = start
+        while index < data.endIndex {
+            let byte = data[index]
+            if inString {
+                if escaped {
+                    escaped = false
+                } else if byte == UInt8(ascii: "\\") {
+                    escaped = true
+                } else if byte == UInt8(ascii: "\"") {
+                    inString = false
+                }
+            } else {
+                switch byte {
+                case UInt8(ascii: "\""):
+                    inString = true
+                case UInt8(ascii: "["), UInt8(ascii: "{"):
+                    expectedClosers.append(byte == UInt8(ascii: "[")
+                        ? UInt8(ascii: "]") : UInt8(ascii: "}"))
+                case UInt8(ascii: "]"), UInt8(ascii: "}"):
+                    guard expectedClosers.last == byte else { return nil }
+                    expectedClosers.removeLast()
+                    if expectedClosers.isEmpty { return data.index(after: index) }
+                default:
+                    break
+                }
+            }
+            index = data.index(after: index)
+        }
+        return nil
+    }
+
+    private static func isWhitespace(_ byte: UInt8) -> Bool {
+        byte == 9 || byte == 10 || byte == 13 || byte == 32
     }
 
     // MARK: - Shared date helpers

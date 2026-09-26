@@ -64,7 +64,7 @@ struct SettingsView: View {
 
         var body: some View {
             HStack {
-                Image(systemName: account.provider.symbolName)
+                providerIcon
                     .foregroundStyle(.tint)
                 VStack(alignment: .leading) {
                     Text(account.name.isEmpty ? "Untitled" : account.name)
@@ -84,6 +84,15 @@ struct SettingsView: View {
             }
             .contentShape(Rectangle())
             .onTapGesture { onEdit() }
+        }
+
+        @ViewBuilder
+        private var providerIcon: some View {
+            if let icon = BrandIcons.image(for: account.provider) {
+                Image(nsImage: icon)
+            } else {
+                Image(systemName: account.provider.symbolName)
+            }
         }
 
         private var rowSubtitle: String {
