@@ -28,6 +28,12 @@
           ]
         },
         {
+          "path": "BrandIcons.swift",
+          "target-membership": [
+            "LLMBar/compile-sources"
+          ]
+        },
+        {
           "path": "KeychainStore.swift",
           "target-membership": [
             "LLMBar/compile-sources"
@@ -70,7 +76,43 @@
           ]
         },
         {
+          "path": "StatusItemController.swift",
+          "target-membership": [
+            "LLMBar/compile-sources"
+          ]
+        },
+        {
           "path": "Info.plist"
+        },
+        {
+          "kind": "group",
+          "path": "Resources",
+          "children": [
+            {
+              "path": "claude.svg",
+              "target-membership": [
+                "LLMBar/resources"
+              ]
+            },
+            {
+              "path": "codex.svg",
+              "target-membership": [
+                "LLMBar/resources"
+              ]
+            },
+            {
+              "path": "mistral.svg",
+              "target-membership": [
+                "LLMBar/resources"
+              ]
+            },
+            {
+              "path": "openrouter.svg",
+              "target-membership": [
+                "LLMBar/resources"
+              ]
+            }
+          ]
         }
       ]
     },
@@ -134,7 +176,8 @@
       "product": "Products/LLMBar.app",
       "product-type": "application",
       "build-phases": [
-        "compile-sources"
+        "compile-sources",
+        "resources"
       ],
       "build-settings": {
         "PRODUCT_BUNDLE_IDENTIFIER": "com.cyril.llmbar",

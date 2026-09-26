@@ -1,6 +1,6 @@
 import SwiftUI
 
-/// The window that drops down when the status bar item is clicked.
+/// The panel that drops down when a status bar item is clicked.
 struct MenuContentView: View {
     @Environment(AppModel.self) private var model
 
@@ -15,6 +15,7 @@ struct MenuContentView: View {
             footer
         }
         .frame(width: 360)
+        .background(.regularMaterial, in: RoundedRectangle(cornerRadius: 12))
     }
 
     private var providerList: some View {
@@ -146,14 +147,26 @@ private struct AccountRowView: View {
                 Text(usedText(for: snapshot))
                     .font(.caption)
                     .foregroundStyle(.secondary)
+                if let detail = snapshot.detail {
+                    Text(detail)
+                        .font(.caption)
+                        .foregroundStyle(.secondary)
+                }
             }
         }
     }
 
+    @ViewBuilder
     private var providerBadge: some View {
-        Image(systemName: account.provider.symbolName)
-            .foregroundStyle(.tint)
-            .frame(width: 20)
+        if let icon = BrandIcons.image(for: account.provider) {
+            Image(nsImage: icon)
+                .foregroundStyle(.tint)
+                .frame(width: 20)
+        } else {
+            Image(systemName: account.provider.symbolName)
+                .foregroundStyle(.tint)
+                .frame(width: 20)
+        }
     }
 
     private func tint(for remainingFraction: Double) -> Color {

@@ -30,6 +30,12 @@ final class AppModel {
         }
     }
 
+    var statusBarMode: StatusBarMode {
+        didSet {
+            defaults.set(statusBarMode.rawValue, forKey: Self.statusBarModeKey)
+        }
+    }
+
     var launchAtLogin: Bool {
         didSet { setLaunchAtLogin(launchAtLogin) }
     }
@@ -39,6 +45,7 @@ final class AppModel {
     private static let accountsKey = "accounts"
     private static let intervalKey = "refreshIntervalMinutes"
     private static let displayModeKey = "displayMode"
+    private static let statusBarModeKey = "statusBarMode"
     private static let dismissedKey = "dismissedAutoProviders"
     private static let defaultInterval = 15
 
@@ -57,6 +64,8 @@ final class AppModel {
         refreshIntervalMinutes = interval > 0 ? interval : Self.defaultInterval
         let modeRaw = defaults.string(forKey: Self.displayModeKey)
         displayMode = DisplayMode(rawValue: modeRaw ?? "") ?? .lowestRemaining
+        let statusModeRaw = defaults.string(forKey: Self.statusBarModeKey)
+        statusBarMode = StatusBarMode(rawValue: statusModeRaw ?? "") ?? .combined
         launchAtLogin = SMAppService.mainApp.status == .enabled
 
         addAutoDetectedAccounts()
@@ -224,6 +233,20 @@ final class AppModel {
             fraction = snapshots.map(\.remainingFraction).reduce(0, +) / Double(snapshots.count)
         }
         return "\(Int((fraction * 100).rounded()))%"
+    }
+
+    /// The text shown for a single account's status bar item.
+    func statusBarText(for account: Account) -> String {
+        guard account.enabled else { return "–" }
+        if case let .loaded(snapshot) = states[account.id] {
+            return "\(snapshot.remainingPercent)%"
+        }
+        return "…"
+    }
+
+    /// Accounts that get their own status bar item in per-account mode.
+    var statusBarAccounts: [Account] {
+        accounts.filter(\.enabled)
     }
 
     // MARK: - Persistence

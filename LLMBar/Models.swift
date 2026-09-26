@@ -42,6 +42,16 @@ enum ProviderKind: String, Codable, CaseIterable, Identifiable {
         self != .chatgpt && self != .mistralVibe
     }
 
+    /// Name of the bundled monochrome SVG resource, if one exists.
+    var iconResourceName: String {
+        switch self {
+        case .openai, .chatgpt: "codex"
+        case .anthropic: "claude"
+        case .mistral, .mistralVibe: "mistral"
+        case .openrouter: "openrouter"
+        }
+    }
+
     var helpText: String {
         switch self {
         case .openai:
@@ -88,6 +98,9 @@ struct UsageSnapshot: Sendable {
     var unit: UsageUnit = .currency("USD")
     /// Shown next to the provider name, e.g. "5h window" for ChatGPT.
     var label: String?
+    /// Extra line of context under the progress bar, e.g. the other
+    /// ChatGPT window or today's spend on OpenRouter.
+    var detail: String?
 
     var remaining: Double { max(limit - used, 0) }
 
@@ -122,6 +135,23 @@ enum DisplayMode: String, Codable, CaseIterable, Identifiable {
         switch self {
         case .lowestRemaining: "Lowest remaining across accounts"
         case .averageRemaining: "Average remaining across accounts"
+        }
+    }
+}
+
+/// How many status bar items the app shows.
+enum StatusBarMode: String, Codable, CaseIterable, Identifiable {
+    /// One item with a single combined percentage.
+    case combined
+    /// One item per enabled account, each with its own icon and percentage.
+    case perAccount = "per-account"
+
+    var id: String { rawValue }
+
+    var displayName: String {
+        switch self {
+        case .combined: "Single item (combined %)"
+        case .perAccount: "One item per account"
         }
     }
 }

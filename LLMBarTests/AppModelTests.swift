@@ -120,4 +120,45 @@ struct AppModelTests {
         let reloaded = stubbedModel(defaults, detected: [codex])
         #expect(reloaded.accounts.isEmpty)
     }
+
+    @Test func statusBarTextPerAccount() {
+        let model = freshModel()
+
+        let a = Account(name: "A", provider: .openai, monthlyBudget: 10, enabled: true)
+        let b = Account(name: "B", provider: .mistralVibe, enabled: true)
+        model.accounts = [a, b]
+        model.states = [
+            a.id: .loaded(UsageSnapshot(used: 2, limit: 10)),
+            b.id: .loading,
+        ]
+
+        #expect(model.statusBarText(for: a) == "80%")
+        #expect(model.statusBarText(for: b) == "…")
+
+        let disabled = Account(name: "C", provider: .openrouter, enabled: false)
+        #expect(model.statusBarText(for: disabled) == "–")
+    }
+
+    @Test func statusBarModeRoundTripsThroughDefaults() {
+        let name = "llmbar-tests-\(UUID().uuidString)"
+        let defaults = UserDefaults(suiteName: name)!
+        defer { defaults.removePersistentDomain(forName: name) }
+
+        let model = AppModel(defaults: defaults, detector: .none)
+        #expect(model.statusBarMode == .combined)
+
+        model.statusBarMode = .perAccount
+        let reloaded = AppModel(defaults: defaults, detector: .none)
+        #expect(reloaded.statusBarMode == .perAccount)
+    }
+
+    @Test func brandIconsLoadFromBundleAsTemplates() {
+        // NSImage can only decode SVGs on the target OS; this pins the
+        // resources phase and the monochrome rendering mode.
+        for kind in ProviderKind.allCases {
+            let image = BrandIcons.image(for: kind)
+            #expect(image != nil)
+            #expect(image?.isTemplate == true)
+        }
+    }
 }

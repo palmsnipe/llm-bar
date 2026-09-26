@@ -39,7 +39,12 @@ How "remaining" is computed:
 
 ## Status bar
 
-The number shown in the menu bar is configurable: the lowest remaining percentage across enabled accounts (default) or the average.
+Two layouts, switchable in Settings:
+
+- **Single item** — one combined percentage (lowest across accounts by default, or the average).
+- **One item per account** — each enabled account gets its own status bar item with its provider's icon and percentage.
+
+Provider icons are monochrome templates that follow the menu bar's light/dark appearance; they are the provider logos redistributed by [CodexBar](https://github.com/steipete/CodexBar) (MIT). The status items and dropdown panel are plain AppKit (`NSStatusItem` + `NSPanel`), since SwiftUI's `MenuBarExtra` cannot express a variable number of items.
 
 ## Requirements
 
@@ -56,7 +61,13 @@ open build/Build/Products/Debug/LLMBar.app
 
 Or open `LLMBar.xcodeproj` in Xcode and press Cmd+R.
 
+The app is ad-hoc signed for local use (`codesign` with identity `-`): it runs without Gatekeeper prompts on the machine that built it, but it is not Developer ID–signed, so don't redistribute the built bundle.
+
 The app runs as a menu bar agent (`LSUIElement`) — no Dock icon. Launch at login can be enabled in Settings (via `SMAppService`).
+
+## Attribution
+
+Provider logos (`LLMBar/Resources/*.svg`) come from [CodexBar](https://github.com/steipete/CodexBar) by Peter Steinberger, MIT License. The Mistral (Vibe) and ChatGPT (Codex) provider designs follow CodexBar's research into those backends.
 
 ## Tests
 
@@ -79,15 +90,18 @@ API keys are stored in the macOS Keychain and sent only to the provider's own us
 ├── LLMBar.xcodeproj
 │   └── project.xcproj        # Xcode JSON project format (no pbxproj)
 ├── LLMBar
-│   ├── LLMBarApp.swift       # MenuBarExtra scene
+│   ├── LLMBarApp.swift       # AppKit entry point (accessory app)
+│   ├── StatusItemController.swift # NSStatusItems + dropdown panel
 │   ├── AppModel.swift        # Accounts, refresh loop, status bar text
 │   ├── AppSettings.swift     # The settings NSWindow (hosted SwiftUI)
 │   ├── LoginDetector.swift   # Detects local Codex / Vibe CLI logins
+│   ├── BrandIcons.swift      # Monochrome provider icons (template SVGs)
 │   ├── Models.swift          # Account, UsageSnapshot, provider kinds
 │   ├── Providers.swift       # Provider clients (OpenAI, Anthropic, Mistral, Vibe, OpenRouter, ChatGPT)
 │   ├── KeychainStore.swift   # API key storage
 │   ├── MenuContentView.swift # Dropdown: progress bars, %, reset countdown
-│   └── SettingsView.swift    # Accounts & preferences editor
+│   ├── SettingsView.swift    # Accounts & preferences editor
+│   └── Resources/            # Provider SVG logos (from CodexBar, MIT)
 └── LLMBarTests
     ├── MockURLProtocol.swift     # Route-based URL stubbing
     ├── ProviderClientTests.swift # Provider parsing with canned JSON

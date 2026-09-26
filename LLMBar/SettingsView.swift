@@ -11,14 +11,21 @@ struct SettingsView: View {
 
         Form {
             Section("General") {
+                Picker("Status bar items", selection: $model.statusBarMode) {
+                    ForEach(StatusBarMode.allCases) { mode in
+                        Text(mode.displayName).tag(mode)
+                    }
+                }
+                if model.statusBarMode == .combined {
+                    Picker("Status bar shows", selection: $model.displayMode) {
+                        ForEach(DisplayMode.allCases) { mode in
+                            Text(mode.displayName).tag(mode)
+                        }
+                    }
+                }
                 Picker("Refresh every", selection: $model.refreshIntervalMinutes) {
                     ForEach([5, 10, 15, 30, 60], id: \.self) { minutes in
                         Text("\(minutes) min").tag(minutes)
-                    }
-                }
-                Picker("Status bar shows", selection: $model.displayMode) {
-                    ForEach(DisplayMode.allCases) { mode in
-                        Text(mode.displayName).tag(mode)
                     }
                 }
                 Toggle("Launch at login", isOn: $model.launchAtLogin)

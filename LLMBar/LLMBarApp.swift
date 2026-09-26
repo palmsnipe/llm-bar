@@ -1,17 +1,24 @@
-import SwiftUI
+import AppKit
 
 @main
-struct LLMBarApp: App {
-    @State private var model = AppModel()
+enum LLMBarApp {
+    static func main() {
+        let app = NSApplication.shared
+        let delegate = AppDelegate()
+        app.delegate = delegate
+        app.setActivationPolicy(.accessory)
+        app.run()
+    }
+}
 
-    var body: some Scene {
-        MenuBarExtra {
-            MenuContentView()
-                .environment(model)
-        } label: {
-            Text(model.statusBarText)
-                .monospacedDigit()
-        }
-        .menuBarExtraStyle(.window)
+@MainActor
+final class AppDelegate: NSObject, NSApplicationDelegate {
+    private var model: AppModel?
+    private var statusItems: StatusItemController?
+
+    func applicationDidFinishLaunching(_ notification: Notification) {
+        let model = AppModel()
+        self.model = model
+        statusItems = StatusItemController(model: model)
     }
 }

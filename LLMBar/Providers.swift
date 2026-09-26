@@ -124,12 +124,14 @@ enum ProviderClient {
         let spend = decoded.data.reduce(0.0) { sum, bucket in
             sum + bucket.results.reduce(0.0) { $0 + ($1.amount?.value ?? 0) }
         }
+        let currency = decoded.data.first?.results.first?.amount?.currency ?? "USD"
 
         return UsageSnapshot(
             used: spend,
             limit: budget,
             resetDate: nextMonthStart(),
-            unit: .currency(decoded.data.first?.results.first?.amount?.currency ?? "USD")
+            unit: .currency(currency),
+            detail: monthPaceDetail(spend: spend, code: currency)
         )
     }
 
@@ -172,7 +174,8 @@ enum ProviderClient {
             used: spend,
             limit: budget,
             resetDate: nextMonthStart(),
-            unit: .currency("USD")
+            unit: .currency("USD"),
+            detail: monthPaceDetail(spend: spend, code: "USD")
         )
     }
 
@@ -267,6 +270,8 @@ enum ProviderClient {
             let limit: Double?
             let limitReset: String?
             let limitRemaining: Double?
+            let usageDaily: Double?
+            let isFreeTier: Bool?
         }
         let data: KeyInfo
     }
@@ -296,7 +301,8 @@ enum ProviderClient {
                 used: max(limit - remaining, 0),
                 limit: limit,
                 resetDate: openRouterReset(from: keyInfo.limitReset),
-                unit: .currency("USD")
+                unit: .currency("USD"),
+                detail: keyInfo.usageDaily.map { "Today: \(moneyString($0, code: "USD"))" }
             )
         }
 
@@ -558,7 +564,12 @@ enum ProviderClient {
             throw ProviderError.noUsageData(provider: "ChatGPT (Codex)")
         }
 
-        return windows.min { $0.0.remainingFraction < $1.0.remainingFraction }!.0
+        let binding = windows.min { $0.0.remainingFraction < $1.0.remainingFraction }!
+        var snapshot = binding.0
+        if let other = windows.first(where: { $0.1 != binding.1 }) {
+            snapshot.detail = "\(other.1): \(Int(other.0.used.rounded()))% used"
+        }
+        return snapshot
     }
 
     private static func windowSnapshot(_ window: ChatGPTUsageResponse.Window?, label: String)
@@ -612,6 +623,21 @@ enum ProviderClient {
     }
 
     // MARK: - Shared date helpers
+
+    private static func moneyString(_ value: Double, code: String?) -> String {
+        let formatter = NumberFormatter()
+        formatter.numberStyle = .currency
+        formatter.currencyCode = code ?? "USD"
+        return formatter.string(from: NSNumber(value: value)) ?? String(format: "%.2f", value)
+    }
+
+    /// Average spend per day so far this month, for budget-based providers.
+    private static func monthPaceDetail(spend: Double, code: String?) -> String? {
+        guard spend > 0 else { return nil }
+        let dayOfMonth = Calendar.current.component(.day, from: Date())
+        let perDay = spend / Double(max(dayOfMonth, 1))
+        return "Pace: ~\(moneyString(perDay, code: code)) per day"
+    }
 
     private static func monthToDateRange() -> (start: Date, now: Date) {
         let calendar = Calendar.current
