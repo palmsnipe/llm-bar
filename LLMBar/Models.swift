@@ -90,6 +90,27 @@ enum UsageUnit: Sendable, Equatable {
     case currency(String?)
 }
 
+extension UsageUnit {
+    /// The "used of limit" caption shown under a meter.
+    func usedText(used: Double, limit: Double) -> String {
+        switch self {
+        case .percent:
+            return "\(Int(used.rounded()))% of the window used"
+        case let .currency(code):
+            let formatter = NumberFormatter()
+            formatter.numberStyle = .currency
+            formatter.currencyCode = code ?? "USD"
+            formatter.locale = Locale(identifier: "en_US")
+            // Small amounts keep cents; large ones read cleaner without.
+            formatter.minimumFractionDigits = 0
+            formatter.maximumFractionDigits = min(used.magnitude, limit.magnitude) < 10 ? 2 : 0
+            let used = formatter.string(from: NSNumber(value: used)) ?? ""
+            let limit = formatter.string(from: NSNumber(value: limit)) ?? ""
+            return "\(used) of \(limit) used"
+        }
+    }
+}
+
 /// A secondary meter rendered under the main progress bar — e.g. the
 /// included API allowance alongside the Vibe Code allowance, or the
 /// non-binding ChatGPT quota window.

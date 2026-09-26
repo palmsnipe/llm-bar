@@ -143,7 +143,7 @@ private struct AccountRowView: View {
                 }
                 ProgressView(value: snapshot.usedFraction)
                     .tint(tint(for: snapshot.remainingFraction))
-                Text(usedText(used: snapshot.used, limit: snapshot.limit, unit: snapshot.unit))
+                Text(snapshot.unit.usedText(used: snapshot.used, limit: snapshot.limit))
                     .font(.caption)
                     .foregroundStyle(.secondary)
                 ForEach(snapshot.meters, id: \.label) { meter in
@@ -173,7 +173,7 @@ private struct AccountRowView: View {
             ProgressView(value: meter.usedFraction)
                 .tint(tint(for: 1 - meter.usedFraction))
                 .controlSize(.small)
-            Text(usedText(used: meter.used, limit: meter.limit, unit: meter.unit))
+            Text(meter.unit.usedText(used: meter.used, limit: meter.limit))
                 .font(.caption2)
                 .foregroundStyle(.tertiary)
         }
@@ -207,21 +207,6 @@ private struct AccountRowView: View {
             parts.append(label)
         }
         return parts.joined(separator: " · ")
-    }
-
-    private func usedText(used: Double, limit: Double, unit: UsageUnit) -> String {
-        switch unit {
-        case .percent:
-            return "\(Int(used.rounded()))% of the window used"
-        case let .currency(code):
-            let formatter = NumberFormatter()
-            formatter.numberStyle = .currency
-            formatter.currencyCode = code ?? "USD"
-            formatter.maximumFractionDigits = limit < 10 ? 2 : 0
-            let used = formatter.string(from: NSNumber(value: used)) ?? ""
-            let limit = formatter.string(from: NSNumber(value: limit)) ?? ""
-            return "\(used) of \(limit) used"
-        }
     }
 
     private func resetText(for date: Date?) -> String {

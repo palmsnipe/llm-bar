@@ -128,4 +128,27 @@ struct UsageSnapshotTests {
         #expect(snapshot.remainingFraction == 0)
         #expect(snapshot.usedFraction == 1)
     }
+
+    /// Small amounts under larger limits keep their cents; the fraction
+    /// digits follow the values, not the limit.
+    @Test func usedTextKeepsCentsForSmallAmounts() {
+        let text = UsageUnit.currency("USD").usedText(used: 0.47, limit: 15)
+        #expect(text == "$0.47 of $15 used", "actual: \(text)")
+
+        let whole = UsageUnit.currency("USD").usedText(used: 9.78, limit: 150)
+        #expect(whole == "$9.78 of $150 used", "actual: \(whole)")
+
+        let large = UsageUnit.currency("USD").usedText(used: 120, limit: 150)
+        #expect(large == "$120 of $150 used")
+
+        let percent = UsageUnit.percent.usedText(used: 42, limit: 100)
+        #expect(percent == "42% of the window used")
+    }
+
+    @Test func meterMath() {
+        let meter = UsageMeter(used: 0.47, limit: 15, unit: .currency("USD"),
+                               label: "Included API", resetDate: nil)
+        #expect(meter.usedFraction > 0.03)
+        #expect(meter.remainingPercent == 97)
+    }
 }

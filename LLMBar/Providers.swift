@@ -841,6 +841,7 @@ enum ProviderClient {
         let formatter = NumberFormatter()
         formatter.numberStyle = .currency
         formatter.currencyCode = code ?? "USD"
+        formatter.locale = Locale(identifier: "en_US")
         return formatter.string(from: NSNumber(value: value)) ?? String(format: "%.2f", value)
     }
 
