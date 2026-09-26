@@ -143,9 +143,12 @@ private struct AccountRowView: View {
                 }
                 ProgressView(value: snapshot.usedFraction)
                     .tint(tint(for: snapshot.remainingFraction))
-                Text(usedText(for: snapshot))
+                Text(usedText(used: snapshot.used, limit: snapshot.limit, unit: snapshot.unit))
                     .font(.caption)
                     .foregroundStyle(.secondary)
+                ForEach(snapshot.meters, id: \.label) { meter in
+                    meterView(meter)
+                }
                 if let detail = snapshot.detail {
                     Text(detail)
                         .font(.caption)
@@ -153,6 +156,28 @@ private struct AccountRowView: View {
                 }
             }
         }
+    }
+
+    private func meterView(_ meter: UsageMeter) -> some View {
+        VStack(alignment: .leading, spacing: 3) {
+            HStack {
+                Text(meter.label)
+                    .font(.caption)
+                    .foregroundStyle(.secondary)
+                Spacer()
+                Text("\(meter.remainingPercent)% left")
+                    .font(.caption)
+                    .foregroundStyle(.secondary)
+                    .monospacedDigit()
+            }
+            ProgressView(value: meter.usedFraction)
+                .tint(tint(for: 1 - meter.usedFraction))
+                .controlSize(.small)
+            Text(usedText(used: meter.used, limit: meter.limit, unit: meter.unit))
+                .font(.caption2)
+                .foregroundStyle(.tertiary)
+        }
+        .padding(.top, 3)
     }
 
     @ViewBuilder
@@ -184,17 +209,17 @@ private struct AccountRowView: View {
         return parts.joined(separator: " · ")
     }
 
-    private func usedText(for snapshot: UsageSnapshot) -> String {
-        switch snapshot.unit {
+    private func usedText(used: Double, limit: Double, unit: UsageUnit) -> String {
+        switch unit {
         case .percent:
-            return "\(Int(snapshot.used.rounded()))% of the window used"
+            return "\(Int(used.rounded()))% of the window used"
         case let .currency(code):
             let formatter = NumberFormatter()
             formatter.numberStyle = .currency
             formatter.currencyCode = code ?? "USD"
-            formatter.maximumFractionDigits = snapshot.limit < 10 ? 2 : 0
-            let used = formatter.string(from: NSNumber(value: snapshot.used)) ?? ""
-            let limit = formatter.string(from: NSNumber(value: snapshot.limit)) ?? ""
+            formatter.maximumFractionDigits = limit < 10 ? 2 : 0
+            let used = formatter.string(from: NSNumber(value: used)) ?? ""
+            let limit = formatter.string(from: NSNumber(value: limit)) ?? ""
             return "\(used) of \(limit) used"
         }
     }

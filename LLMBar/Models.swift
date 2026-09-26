@@ -90,6 +90,26 @@ enum UsageUnit: Sendable, Equatable {
     case currency(String?)
 }
 
+/// A secondary meter rendered under the main progress bar — e.g. the
+/// included API allowance alongside the Vibe Code allowance, or the
+/// non-binding ChatGPT quota window.
+struct UsageMeter: Sendable, Equatable {
+    var used: Double
+    var limit: Double
+    var unit: UsageUnit
+    var label: String
+    var resetDate: Date?
+
+    var usedFraction: Double {
+        guard limit > 0 else { return 1 }
+        return min(max(used / limit, 0), 1)
+    }
+
+    var remainingPercent: Int {
+        Int(((1 - usedFraction) * 100).rounded())
+    }
+}
+
 /// A usage snapshot reported by a provider client.
 struct UsageSnapshot: Sendable {
     var used: Double
@@ -98,9 +118,10 @@ struct UsageSnapshot: Sendable {
     var unit: UsageUnit = .currency("USD")
     /// Shown next to the provider name, e.g. "5h window" for ChatGPT.
     var label: String?
-    /// Extra line of context under the progress bar, e.g. the other
-    /// ChatGPT window or today's spend on OpenRouter.
+    /// Extra line of context under the progress bar, e.g. the month pace.
     var detail: String?
+    /// Secondary meters rendered under the main bar.
+    var meters: [UsageMeter] = []
 
     var remaining: Double { max(limit - used, 0) }
 

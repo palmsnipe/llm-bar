@@ -40,6 +40,14 @@ struct ChatGPTTests {
         #expect(snapshot.label == "weekly window")
         #expect(snapshot.unit == .percent)
         #expect(abs(snapshot.resetDate!.timeIntervalSince1970 - weeklyResetAt) < 10)
+
+        // The non-binding window renders as a secondary meter.
+        #expect(snapshot.meters.count == 1)
+        let fiveHour = snapshot.meters.first!
+        #expect(fiveHour.label == "5h window")
+        #expect(fiveHour.used == 25)
+        #expect(fiveHour.remainingPercent == 75)
+        #expect(fiveHour.unit == .percent)
     }
 
     @Test func fallsBackToSecondaryWindow() async throws {

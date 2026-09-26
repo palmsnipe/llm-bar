@@ -395,10 +395,15 @@ enum ProviderClient {
                         resetDate: vibe.resetAt ?? nextMonthStart(),
                         unit: .currency(vibe.currency),
                         label: "monthly plan",
-                        detail: budgets.api.map {
-                            "Included API: \(moneyString($0.usedAmount, code: $0.currency))"
-                                + " of \(moneyString($0.initialBudget, code: $0.currency))"
-                        }
+                        meters: budgets.api.map { api in
+                            [UsageMeter(
+                                used: api.usedAmount,
+                                limit: api.initialBudget,
+                                unit: .currency(api.currency),
+                                label: "Included API",
+                                resetDate: api.resetAt
+                            )]
+                        } ?? []
                     )
                 }
             } catch let ProviderError.http(status, _, _) where status == 401 || status == 403 {
@@ -598,7 +603,13 @@ enum ProviderClient {
         let binding = windows.min { $0.0.remainingFraction < $1.0.remainingFraction }!
         var snapshot = binding.0
         if let other = windows.first(where: { $0.1 != binding.1 }) {
-            snapshot.detail = "\(other.1): \(Int(other.0.used.rounded()))% used"
+            snapshot.meters = [UsageMeter(
+                used: other.0.used,
+                limit: other.0.limit,
+                unit: other.0.unit,
+                label: other.1,
+                resetDate: other.0.resetDate
+            )]
         }
         return snapshot
     }

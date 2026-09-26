@@ -62,9 +62,15 @@ struct MistralVibeTests {
         #expect(snapshot.label == "monthly plan")
         let expectedReset = ISO8601DateFormatter().date(from: "2026-10-01T00:00:00Z")!
         #expect(snapshot.resetDate == expectedReset)
-        #expect(snapshot.detail?.contains("Included API") == true)
-        #expect(snapshot.detail?.contains("0.47") == true)
-        #expect(snapshot.detail?.contains("15") == true)
+
+        // The included API allowance renders as a second meter.
+        #expect(snapshot.meters.count == 1)
+        let apiMeter = snapshot.meters.first!
+        #expect(apiMeter.label == "Included API")
+        #expect(abs(apiMeter.used - 0.47) < 0.01)
+        #expect(apiMeter.limit == 15)
+        #expect(apiMeter.remainingPercent == 97)
+        #expect(apiMeter.resetDate == expectedReset)
     }
 
     @Test func percentageEndpointIsFallbackWhenSubscriptionHasNoBudget() async throws {
