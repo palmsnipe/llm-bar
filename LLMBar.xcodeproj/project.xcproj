@@ -149,6 +149,12 @@
           "target-membership": [
             "LLMBarTests/compile-sources"
           ]
+        },
+        {
+          "path": "StatusItemControllerTests.swift",
+          "target-membership": [
+            "LLMBarTests/compile-sources"
+          ]
         }
       ]
     },

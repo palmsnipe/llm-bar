@@ -1,7 +1,7 @@
 import AppKit
 import SwiftUI
 
-/// Owns the status bar items and the dropdown panel. Pure AppKit, because
+/// Owns the status bar items and the dropdown popover. Pure AppKit, because
 /// MenuBarExtra cannot express a variable number of status items.
 /// Supports one combined item or one item per enabled account, each with
 /// its provider's monochrome icon and remaining percentage.
@@ -10,35 +10,55 @@ final class StatusItemController: NSObject {
     private let model: AppModel
     private var items: [NSStatusItem] = []
     private var structureSignature = ""
-    private var panel: NSPanel?
-    private var eventMonitors: [Any] = []
+    /// Kept untyped (as NSViewController) since the SwiftUI generic from
+    /// .environment() is unnamed; only .view is needed.
+    private let hostingController: NSViewController
+    private lazy var popover: NSPopover = {
+        let popover = NSPopover()
+        popover.behavior = .transient
+        popover.contentViewController = hostingController
+        return popover
+    }()
 
     init(model: AppModel) {
         self.model = model
+        hostingController = NSHostingController(
+            rootView: MenuContentView().environment(model)
+        )
         super.init()
+        // Selector-based so deinit can unregister without touching isolated
+        // state. Delivery is synchronous on the posting (main) thread, so
+        // status items never show stale values.
+        NotificationCenter.default.addObserver(
+            self, selector: #selector(modelChanged),
+            name: .llmbarModelChanged, object: model
+        )
         rebuild()
-        observe()
     }
 
-    // MARK: - Observation
+    deinit {
+        NotificationCenter.default.removeObserver(self)
+    }
 
-    private func observe() {
-        withObservationTracking {
-            _ = model.statusBarMode
-            _ = model.statusBarAccounts
-            _ = model.states
-            _ = model.accounts
-        } onChange: { [weak self] in
-            Task { @MainActor in
-                self?.rebuild()
-                self?.observe()
-            }
-        }
+    @objc private func modelChanged(_ notification: Notification) {
+        rebuild()
     }
 
     // MARK: - Items
 
-    private func rebuild() {
+    internal var statusButtons: [NSStatusBarButton] {
+        items.compactMap(\.button)
+    }
+
+    internal var popoverIsShown: Bool {
+        popover.isShown
+    }
+
+    internal var popoverContentSize: NSSize {
+        popover.contentSize
+    }
+
+    func rebuild() {
         let accounts = model.statusBarAccounts
         let signature = model.statusBarMode.rawValue + "|"
             + accounts.map(\.id.uuidString).joined(separator: ",")
@@ -74,9 +94,9 @@ final class StatusItemController: NSObject {
         guard let button = item.button else { return }
         button.target = self
         button.action = #selector(statusItemClicked(_:))
+        button.sendAction(on: [.leftMouseUp])
         button.image = provider.flatMap(BrandIcons.image(for:))
         button.imagePosition = .imageLeft
-        button.appearance = nil
     }
 
     private func updateTitles() {
@@ -93,99 +113,18 @@ final class StatusItemController: NSObject {
         }
     }
 
-    // MARK: - Dropdown panel
+    // MARK: - Dropdown popover
 
-    @objc private func statusItemClicked(_ sender: NSStatusBarButton) {
-        if panel?.isVisible == true {
-            closePanel()
+    @objc func statusItemClicked(_ sender: NSStatusBarButton) {
+        if popover.isShown {
+            popover.performClose(nil)
             return
         }
-        showPanel(from: sender)
-    }
 
-    private func showPanel(from button: NSStatusBarButton) {
-        let panel = self.panel ?? makePanel()
-        self.panel = panel
-
-        if let hosting = panel.contentViewController as? NSHostingController<MenuContentView> {
-            let size = hosting.view.fittingSize
-            panel.setContentSize(size)
-        }
-
-        guard let buttonWindow = button.window,
-              let screen = buttonWindow.screen
-        else { return }
-        let buttonFrame = button.convert(NSRect(origin: .zero, size: button.bounds.size), to: nil)
-        let screenFrame = buttonWindow.convertToScreen(buttonFrame)
-        let size = panel.frame.size
-
-        var origin = NSPoint(
-            x: screenFrame.midX - size.width / 2,
-            y: screenFrame.minY - size.height - 6
-        )
-        origin.x = max(screen.visibleFrame.minX + 4, min(origin.x, screen.visibleFrame.maxX - size.width - 4))
-        panel.setFrameOrigin(origin)
-        panel.orderFrontRegardless()
-        installMonitors()
-    }
-
-    private func makePanel() -> NSPanel {
-        let hosting = NSHostingController(
-            rootView: MenuContentView().environment(model)
-        )
-        let panel = NSPanel(contentViewController: hosting)
-        panel.styleMask = [.borderless, .nonactivatingPanel]
-        panel.isFloatingPanel = true
-        panel.level = .statusBar
-        panel.isOpaque = false
-        panel.backgroundColor = .clear
-        panel.hasShadow = true
-        panel.isReleasedWhenClosed = false
-        panel.collectionBehavior = [.canJoinAllSpaces, .fullScreenAuxiliary]
-        return panel
-    }
-
-    private func closePanel() {
-        panel?.orderOut(nil)
-        removeMonitors()
-    }
-
-    // MARK: - Outside-click dismissal
-
-    private func installMonitors() {
-        removeMonitors()
-
-        let local = NSEvent.addLocalMonitorForEvents(matching: [.leftMouseDown, .rightMouseDown, .keyDown]) { [weak self] event in
-            guard let self else { return event }
-            if event.type == .keyDown {
-                if event.keyCode == 53 { // Escape
-                    self.closePanel()
-                }
-                return event
-            }
-            // Clicks inside the panel or on a status item are handled normally;
-            // anything else closes the panel.
-            let isPanel = event.window === self.panel
-            let isStatusItem = items.contains { event.window === $0.button?.window }
-            if !isPanel && !isStatusItem {
-                self.closePanel()
-            }
-            return event
-        }
-
-        let global = NSEvent.addGlobalMonitorForEvents(matching: [.leftMouseDown, .rightMouseDown]) { [weak self] _ in
-            Task { @MainActor in
-                self?.closePanel()
-            }
-        }
-
-        eventMonitors = [local, global].compactMap { $0 }
-    }
-
-    private func removeMonitors() {
-        for monitor in eventMonitors {
-            NSEvent.removeMonitor(monitor)
-        }
-        eventMonitors = []
+        popover.show(relativeTo: sender.bounds, of: sender, preferredEdge: .minY)
+        // The hosting view only lays out once attached to the popover's
+        // window, so measure afterwards and correct the popover size.
+        let height = hostingController.view.fittingSize.height
+        popover.contentSize = NSSize(width: 360, height: max(height, 120))
     }
 }

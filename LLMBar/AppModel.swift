@@ -1,16 +1,29 @@
 import Foundation
 import ServiceManagement
 
+extension Notification.Name {
+    /// Posted synchronously on the main actor whenever the account list,
+    /// usage states, or display preferences change.
+    static let llmbarModelChanged = Notification.Name("llmbarModelChanged")
+}
+
 /// Central model: owns accounts (persisted in UserDefaults), API keys
 /// (Keychain), the refresh loop, and the per-account usage states.
 @MainActor
 @Observable
 final class AppModel {
     var accounts: [Account] = [] {
-        didSet { persistAccounts() }
+        didSet {
+            persistAccounts()
+            NotificationCenter.default.post(name: .llmbarModelChanged, object: self)
+        }
     }
 
-    var states: [UUID: AccountState] = [:]
+    var states: [UUID: AccountState] = [:] {
+        didSet {
+            NotificationCenter.default.post(name: .llmbarModelChanged, object: self)
+        }
+    }
     private(set) var lastRefresh: Date?
     private(set) var isRefreshing = false
 
@@ -21,18 +34,21 @@ final class AppModel {
         didSet {
             defaults.set(refreshIntervalMinutes, forKey: Self.intervalKey)
             restartTimer()
+            NotificationCenter.default.post(name: .llmbarModelChanged, object: self)
         }
     }
 
     var displayMode: DisplayMode {
         didSet {
             defaults.set(displayMode.rawValue, forKey: Self.displayModeKey)
+            NotificationCenter.default.post(name: .llmbarModelChanged, object: self)
         }
     }
 
     var statusBarMode: StatusBarMode {
         didSet {
             defaults.set(statusBarMode.rawValue, forKey: Self.statusBarModeKey)
+            NotificationCenter.default.post(name: .llmbarModelChanged, object: self)
         }
     }
 

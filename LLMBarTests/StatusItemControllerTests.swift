@@ -1,0 +1,83 @@
+import AppKit
+import Foundation
+import Testing
+@testable import LLMBar
+
+/// A tiny thread-safe mutable box for observation callbacks.
+final class Locked: @unchecked Sendable {
+    private let lock = NSLock()
+    private var wrapped = false
+    var value: Bool {
+        get { lock.lock(); defer { lock.unlock() }; return wrapped }
+        set { lock.lock(); defer { lock.unlock() }; wrapped = newValue }
+    }
+}
+
+@MainActor
+@Suite
+struct StatusItemControllerTests {
+    private func freshModel() -> AppModel {
+        let name = "llmbar-tests-\(UUID().uuidString)"
+        let defaults = UserDefaults(suiteName: name)!
+        defaults.removePersistentDomain(forName: name)
+        return AppModel(defaults: defaults, detector: .none)
+    }
+
+    @Test func combinedModeCreatesOneItemWithText() {
+        let model = freshModel()
+        let controller = StatusItemController(model: model)
+
+        #expect(controller.statusButtons.count == 1)
+        #expect(controller.statusButtons.first?.title == "–")
+
+        let account = Account(name: "A", provider: .mistralVibe, enabled: true)
+        model.accounts = [account]
+        model.states = [account.id: .loaded(UsageSnapshot(used: 20, limit: 100))]
+
+        // Observation should have rebuilt inline; rebuild() is also callable
+        // directly, which distinguishes a delivery bug from a rebuild bug.
+        #expect(controller.statusButtons.first?.title == "80%")
+        controller.rebuild()
+        #expect(controller.statusButtons.first?.title == "80%")
+    }
+
+    @Test func perAccountModeCreatesOneItemPerAccount() {
+        let model = freshModel()
+        model.statusBarMode = .perAccount
+        let controller = StatusItemController(model: model)
+
+        #expect(controller.statusButtons.count == 1)
+
+        let a = Account(name: "A", provider: .mistralVibe, enabled: true)
+        let b = Account(name: "B", provider: .chatgpt, enabled: true)
+        model.accounts = [a, b]
+        #expect(controller.statusButtons.count == 2)
+        #expect(controller.statusButtons[0].image != nil)
+
+        model.removeAccount(a)
+        #expect(controller.statusButtons.count == 1)
+    }
+
+    @Test func clickingStatusItemSizesPopoverContent() {
+        let model = freshModel()
+        let account = Account(name: "A", provider: .mistralVibe, enabled: true)
+        model.accounts = [account]
+        model.states = [account.id: .loaded(UsageSnapshot(used: 20, limit: 100))]
+
+        let controller = StatusItemController(model: model)
+        guard let button = controller.statusButtons.first else {
+            Issue.record("expected a status button")
+            return
+        }
+
+        // Direct invocation first: isolates the handler from target-action
+        // delivery, which behaves differently under a test host.
+        controller.statusItemClicked(button)
+        #expect(controller.popoverContentSize.width == 360)
+        #expect(controller.popoverContentSize.height >= 120)
+
+        // performClick drives the same target/action as a real click.
+        button.performClick(nil)
+        #expect(controller.popoverContentSize.width == 360)
+    }
+}

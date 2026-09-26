@@ -15,7 +15,6 @@ struct MenuContentView: View {
             footer
         }
         .frame(width: 360)
-        .background(.regularMaterial, in: RoundedRectangle(cornerRadius: 12))
     }
 
     private var providerList: some View {
