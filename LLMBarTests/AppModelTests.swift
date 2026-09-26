@@ -139,6 +139,23 @@ struct AppModelTests {
         #expect(model.statusBarText(for: disabled) == "–")
     }
 
+    /// Secondary meters appear in the item text and are named in the tooltip.
+    @Test func statusBarTextIncludesSecondaryMeters() {
+        let model = freshModel()
+        let account = Account(name: "Vibe", provider: .mistralVibe, enabled: true)
+        let snapshot = UsageSnapshot(
+            used: 20, limit: 150, label: "monthly plan",
+            meters: [UsageMeter(used: 0.47, limit: 15, unit: .currency("USD"),
+                                label: "Included API", resetDate: nil)])
+        model.accounts = [account]
+        model.states = [account.id: .loaded(snapshot)]
+
+        #expect(model.statusBarText(for: account) == "87%·97%")
+        let tooltip = model.statusBarToolTip(for: account)
+        #expect(tooltip.contains("monthly plan: 87% left"))
+        #expect(tooltip.contains("Included API: 97% left"))
+    }
+
     @Test func statusBarModeRoundTripsThroughDefaults() {
         let name = "llmbar-tests-\(UUID().uuidString)"
         let defaults = UserDefaults(suiteName: name)!

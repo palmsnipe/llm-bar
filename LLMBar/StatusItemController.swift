@@ -106,9 +106,12 @@ final class StatusItemController: NSObject {
         for (index, item) in items.enumerated() {
             guard let button = item.button else { continue }
             if perAccount, accounts.indices.contains(index) {
-                button.title = model.statusBarText(for: accounts[index])
+                let account = accounts[index]
+                button.title = model.statusBarText(for: account)
+                button.toolTip = model.statusBarToolTip(for: account)
             } else {
                 button.title = model.statusBarText
+                button.toolTip = nil
             }
         }
     }

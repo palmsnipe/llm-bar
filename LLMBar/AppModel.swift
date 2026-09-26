@@ -245,13 +245,33 @@ final class AppModel {
         return "\(Int((fraction * 100).rounded()))%"
     }
 
-    /// The text shown for a single account's status bar item.
+    /// The text shown for a single account's status bar item. Secondary
+    /// meters (e.g. the Mistral included API allowance) are appended so
+    /// every metric is visible at a glance.
     func statusBarText(for account: Account) -> String {
         guard account.enabled else { return "–" }
         if case let .loaded(snapshot) = states[account.id] {
-            return "\(snapshot.remainingPercent)%"
+            var parts = ["\(snapshot.remainingPercent)%"]
+            for meter in snapshot.meters {
+                parts.append("\(meter.remainingPercent)%")
+            }
+            return parts.joined(separator: "·")
         }
         return "…"
+    }
+
+    /// Hover tooltip for a status bar item, naming each metric.
+    func statusBarToolTip(for account: Account) -> String {
+        guard account.enabled,
+              case let .loaded(snapshot) = states[account.id]
+        else { return "" }
+        var lines = ["\(snapshot.label ?? account.provider.displayName): "
+            + String(localized: "\(snapshot.remainingPercent)% left")]
+        for meter in snapshot.meters {
+            lines.append("\(meter.label): "
+                + String(localized: "\(meter.remainingPercent)% left"))
+        }
+        return lines.joined(separator: "\n")
     }
 
     /// Accounts that get their own status bar item in per-account mode.
