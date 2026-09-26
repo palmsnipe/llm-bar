@@ -44,7 +44,7 @@ How "remaining" is computed:
 Two layouts, switchable in Settings:
 
 - **Single item** — one combined percentage (lowest across accounts by default, or the average).
-- **One item per account** — each enabled account gets its own status bar item with its provider's icon and percentage.
+- **One item per account** — each enabled account gets its own status bar item with its provider's icon and percentage. Accounts with secondary metrics (Mistral's included API allowance, the non-binding ChatGPT window) stack them as a second line in the same item, with a hover tooltip naming each metric.
 
 Provider icons are monochrome templates that follow the menu bar's light/dark appearance; they are the provider logos redistributed by [CodexBar](https://github.com/steipete/CodexBar) (MIT). The status items and dropdown panel are plain AppKit (`NSStatusItem` + `NSPanel`), since SwiftUI's `MenuBarExtra` cannot express a variable number of items.
 

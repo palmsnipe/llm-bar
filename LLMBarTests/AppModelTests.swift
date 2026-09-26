@@ -150,6 +150,8 @@ struct AppModelTests {
         model.accounts = [account]
         model.states = [account.id: .loaded(snapshot)]
 
+        // One line per metric: main percentage, then the meter's.
+        #expect(model.statusBarLines(for: account) == ["87%", "97%"])
         #expect(model.statusBarText(for: account) == "87%·97%")
         let tooltip = model.statusBarToolTip(for: account)
         #expect(tooltip.contains("monthly plan: 87% left"))

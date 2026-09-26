@@ -107,13 +107,37 @@ final class StatusItemController: NSObject {
             guard let button = item.button else { continue }
             if perAccount, accounts.indices.contains(index) {
                 let account = accounts[index]
-                button.title = model.statusBarText(for: account)
+                button.attributedTitle = Self.title(from: model.statusBarLines(for: account))
                 button.toolTip = model.statusBarToolTip(for: account)
             } else {
-                button.title = model.statusBarText
+                button.attributedTitle = Self.title(from: [model.statusBarText])
                 button.toolTip = nil
             }
         }
+    }
+
+    /// Single-line items render with the standard menu bar font; items with
+    /// secondary meters stack one line per metric, with the line height and
+    /// baseline offset needed to fit the menu bar's fixed height.
+    private static func title(from lines: [String]) -> NSAttributedString {
+        let string = lines.prefix(2).joined(separator: "\n")
+        if lines.count <= 1 {
+            return NSAttributedString(
+                string: string,
+                attributes: [.font: NSFont.menuBarFont(ofSize: 0)]
+            )
+        }
+        let paragraph = NSMutableParagraphStyle()
+        paragraph.maximumLineHeight = 10
+        paragraph.alignment = .left
+        return NSAttributedString(
+            string: string,
+            attributes: [
+                .paragraphStyle: paragraph,
+                .font: NSFont.monospacedDigitSystemFont(ofSize: 10, weight: .regular),
+                .baselineOffset: -5,
+            ]
+        )
     }
 
     // MARK: - Dropdown popover
