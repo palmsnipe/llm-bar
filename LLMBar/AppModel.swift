@@ -144,6 +144,11 @@ final class AppModel {
         KeychainStore.readConsoleCookies(for: account.id)
     }
 
+    func clearConsoleCookies(for account: Account) {
+        KeychainStore.deleteConsoleCookies(for: account.id)
+        refresh()
+    }
+
     // MARK: - Refresh
 
     func refresh() {

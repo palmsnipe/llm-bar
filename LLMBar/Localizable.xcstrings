@@ -254,6 +254,17 @@
         }
       }
     },
+    "Clear stored session" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Effacer la session stockée"
+          }
+        }
+      }
+    },
     "Console cookies" : {
       "extractionState" : "manual",
       "localizations" : {

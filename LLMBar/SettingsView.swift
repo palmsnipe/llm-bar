@@ -163,6 +163,13 @@ struct AccountEditor: View {
                     if provider == .mistralVibe {
                         SecureField("Console cookies", text: $consoleCookies,
                                     prompt: Text("ory_session_…; csrftoken=…"))
+                        if !isNew, model.consoleCookies(for: account) != nil {
+                            Button("Clear stored session", role: .destructive) {
+                                model.clearConsoleCookies(for: account)
+                                consoleCookies = ""
+                            }
+                            .font(.caption)
+                        }
                     }
                     Text(provider.helpText)
                         .font(.caption)
