@@ -2,7 +2,7 @@
 
 A macOS status bar app that shows how much usage you have left with your LLM providers.
 
-The status bar shows the remaining percentage at a glance. Click it for the full picture: every configured account with a progress bar, percentage remaining, spend against budget, and the time until the quota resets.
+Clicking a status item opens the full list: each account shows a progress bar with a **pace tick** — a notch marking where on-pace usage would sit at the current time. If the fill has passed the tick, the quota is being spent faster than the calendar. Status bar lines whose remaining percentage falls below the prorated baseline render in **orange**.
 
 Built with SwiftUI, targeting the latest macOS (27+), and using Xcode's new JSON project format (`project.xcproj` — no `project.pbxproj`). Available in English and French (the app follows the system language).
 

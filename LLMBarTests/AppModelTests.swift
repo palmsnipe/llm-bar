@@ -140,6 +140,22 @@ struct AppModelTests {
     }
 
     /// Secondary meters appear in the item text and are named in the tooltip.
+    /// The prorated position on the bar: elapsed share of the period.
+    @Test func proratedUsedFractionTracksPeriodElapsed() {
+        let now = Date()
+        let start = now.addingTimeInterval(-10 * 86_400)
+        let reset = now.addingTimeInterval(20 * 86_400)
+
+        #expect(abs(proratedUsedFraction(periodStart: start, resetDate: reset, now: now)! - 1.0 / 3) < 0.001)
+        #expect(proratedUsedFraction(periodStart: nil, resetDate: reset, now: now) == nil)
+        #expect(proratedUsedFraction(periodStart: reset, resetDate: start, now: now) == nil)
+
+        // Fully elapsed period clamps to 1.
+        #expect(proratedUsedFraction(periodStart: now.addingTimeInterval(-100),
+                                     resetDate: now.addingTimeInterval(-1),
+                                     now: now) == 1)
+    }
+
     /// A metric is flagged when its remaining share is below the share of
     /// the period still left — i.e. the quota won't last until the reset.
     @Test func paceFlagsCompareAgainstProratedTime() {

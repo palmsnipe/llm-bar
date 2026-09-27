@@ -143,6 +143,7 @@ private struct AccountRowView: View {
                 }
                 ProgressView(value: snapshot.usedFraction)
                     .tint(tint(for: snapshot.remainingFraction))
+                    .overlay(paceMark(at: snapshot.proratedUsedFraction))
                 Text(snapshot.unit.usedText(used: snapshot.used, limit: snapshot.limit))
                     .font(.caption)
                     .foregroundStyle(.secondary)
@@ -173,6 +174,7 @@ private struct AccountRowView: View {
             ProgressView(value: meter.usedFraction)
                 .tint(tint(for: 1 - meter.usedFraction))
                 .controlSize(.small)
+                .overlay(paceMark(at: meter.proratedUsedFraction))
             Text(meter.unit.usedText(used: meter.used, limit: meter.limit))
                 .font(.caption2)
                 .foregroundStyle(.tertiary)
@@ -207,6 +209,23 @@ private struct AccountRowView: View {
             parts.append(label)
         }
         return parts.joined(separator: " · ")
+    }
+
+    /// A vertical tick on the progress track marking where "on pace" usage
+    /// would be at the current time — the prorated share of the quota
+    /// period. Fill past the tick means the quota is being spent faster
+    /// than the calendar.
+    private func paceMark(at fraction: Double?) -> some View {
+        GeometryReader { proxy in
+            if let fraction, proxy.size.width > 0 {
+                Rectangle()
+                    .fill(Color.primary.opacity(0.6))
+                    .frame(width: 1.5, height: proxy.size.height + 3)
+                    .position(x: proxy.size.width * fraction,
+                              y: proxy.size.height / 2)
+            }
+        }
+        .allowsHitTesting(false)
     }
 
     private func resetText(for date: Date?) -> String {

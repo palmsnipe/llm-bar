@@ -290,12 +290,10 @@ final class AppModel {
     /// True when the remaining share of the quota is smaller than the
     /// remaining share of the period.
     private static func isBehindPace(remaining: Double, periodStart: Date?, reset: Date?) -> Bool {
-        guard let periodStart, let reset, reset > periodStart else { return false }
-        let remainingTime = reset.timeIntervalSince(Date())
-        guard remainingTime > 0 else { return false }
-        let totalTime = reset.timeIntervalSince(periodStart)
-        let expectedRemaining = remainingTime / totalTime
-        return remaining < expectedRemaining
+        guard let proratedUsed = proratedUsedFraction(periodStart: periodStart, resetDate: reset) else {
+            return false
+        }
+        return remaining < 1 - proratedUsed
     }
 
 

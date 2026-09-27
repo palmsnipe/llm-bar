@@ -90,6 +90,29 @@ enum UsageUnit: Sendable, Equatable {
     case currency(String?)
 }
 
+/// Fraction of the quota period that has elapsed between periodStart and
+/// resetDate — where "on pace" usage sits on the progress bar, and the
+/// complement of the prorated remaining share. Nil without period bounds.
+func proratedUsedFraction(periodStart: Date?, resetDate: Date?, now: Date = Date()) -> Double? {
+    guard let periodStart, let resetDate, resetDate > periodStart else { return nil }
+    let elapsed = now.timeIntervalSince(periodStart)
+    let total = resetDate.timeIntervalSince(periodStart)
+    guard total > 0, elapsed >= 0 else { return nil }
+    return min(max(elapsed / total, 0), 1)
+}
+
+extension UsageSnapshot {
+    var proratedUsedFraction: Double? {
+        LLMBar.proratedUsedFraction(periodStart: periodStart, resetDate: resetDate)
+    }
+}
+
+extension UsageMeter {
+    var proratedUsedFraction: Double? {
+        LLMBar.proratedUsedFraction(periodStart: periodStart, resetDate: resetDate)
+    }
+}
+
 extension UsageUnit {
     /// The "used of limit" caption shown under a meter.
     func usedText(used: Double, limit: Double) -> String {
