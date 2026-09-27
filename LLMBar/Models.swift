@@ -120,10 +120,17 @@ struct UsageMeter: Sendable, Equatable {
     var unit: UsageUnit
     var label: String
     var resetDate: Date?
+    /// Start of the quota period; with resetDate it defines the pace
+    /// baseline (expected remaining = time left / period length).
+    var periodStart: Date?
 
     var usedFraction: Double {
         guard limit > 0 else { return 1 }
         return min(max(used / limit, 0), 1)
+    }
+
+    var remainingFraction: Double {
+        1 - usedFraction
     }
 
     var remainingPercent: Int {
@@ -136,6 +143,9 @@ struct UsageSnapshot: Sendable {
     var used: Double
     var limit: Double
     var resetDate: Date?
+    /// Start of the quota period; with resetDate it defines the pace
+    /// baseline (expected remaining = time left / period length).
+    var periodStart: Date?
     var unit: UsageUnit = .currency("USD")
     /// Shown next to the provider name, e.g. "5h window" for ChatGPT.
     var label: String?

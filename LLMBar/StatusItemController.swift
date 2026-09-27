@@ -107,10 +107,13 @@ final class StatusItemController: NSObject {
             guard let button = item.button else { continue }
             if perAccount, accounts.indices.contains(index) {
                 let account = accounts[index]
-                button.attributedTitle = Self.title(from: model.statusBarLines(for: account))
+                button.attributedTitle = Self.title(
+                    from: model.statusBarLines(for: account),
+                    pace: model.statusBarPaceFlags(for: account)
+                )
                 button.toolTip = model.statusBarToolTip(for: account)
             } else {
-                button.attributedTitle = Self.title(from: [model.statusBarText])
+                button.attributedTitle = Self.title(from: [model.statusBarText], pace: [])
                 button.toolTip = nil
             }
         }
@@ -119,7 +122,8 @@ final class StatusItemController: NSObject {
     /// Single-line items render with the standard menu bar font; items with
     /// secondary meters stack one line per metric, with the line height and
     /// baseline offset needed to fit the menu bar's fixed height.
-    private static func title(from lines: [String]) -> NSAttributedString {
+    /// Lines flagged as behind their prorated pace render in orange.
+    private static func title(from lines: [String], pace: [Bool]) -> NSAttributedString {
         guard lines.count > 1, let first = lines.first, let second = lines.dropFirst().first else {
             return NSAttributedString(
                 string: lines.first ?? "",
@@ -137,13 +141,28 @@ final class StatusItemController: NSObject {
         let attributed = NSMutableAttributedString()
         attributed.append(NSAttributedString(
             string: first,
-            attributes: [.paragraphStyle: paragraph, .font: bold, .baselineOffset: -5]
+            attributes: lineAttributes(font: bold, paragraph: paragraph, flagged: pace.first ?? false)
         ))
         attributed.append(NSAttributedString(
             string: "\n" + second,
-            attributes: [.paragraphStyle: paragraph, .font: regular, .baselineOffset: -5]
+            attributes: lineAttributes(font: regular, paragraph: paragraph,
+                                      flagged: pace.dropFirst().first ?? false)
         ))
         return attributed
+    }
+
+    private static func lineAttributes(font: NSFont, paragraph: NSParagraphStyle, flagged: Bool)
+        -> [NSAttributedString.Key: Any]
+    {
+        var attributes: [NSAttributedString.Key: Any] = [
+            .paragraphStyle: paragraph,
+            .font: font,
+            .baselineOffset: -5,
+        ]
+        if flagged {
+            attributes[.foregroundColor] = NSColor.systemOrange
+        }
+        return attributes
     }
 
     // MARK: - Dropdown popover

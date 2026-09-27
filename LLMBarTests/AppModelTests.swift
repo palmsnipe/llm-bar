@@ -140,6 +140,60 @@ struct AppModelTests {
     }
 
     /// Secondary meters appear in the item text and are named in the tooltip.
+    /// A metric is flagged when its remaining share is below the share of
+    /// the period still left — i.e. the quota won't last until the reset.
+    @Test func paceFlagsCompareAgainstProratedTime() {
+        let model = freshModel()
+        let account = Account(name: "A", provider: .mistralVibe, enabled: true)
+
+        // 10 days into a 30-day period: expected remaining share is 2/3.
+        let now = Date()
+        let snapshot = UsageSnapshot(
+            used: 50, limit: 100,
+            resetDate: now.addingTimeInterval(20 * 86_400),
+            periodStart: now.addingTimeInterval(-10 * 86_400)
+        )
+        model.accounts = [account]
+        model.states = [account.id: .loaded(snapshot)]
+
+        // 50% left vs 66.7% expected: behind pace.
+        #expect(model.statusBarPaceFlags(for: account) == [true])
+
+        // 90% left vs 66.7% expected: comfortably ahead.
+        model.states[account.id] = .loaded(UsageSnapshot(
+            used: 10, limit: 100,
+            resetDate: now.addingTimeInterval(20 * 86_400),
+            periodStart: now.addingTimeInterval(-10 * 86_400)
+        ))
+        #expect(model.statusBarPaceFlags(for: account) == [false])
+
+        // No period known: no flag either way.
+        model.states[account.id] = .loaded(UsageSnapshot(used: 10, limit: 100))
+        #expect(model.statusBarPaceFlags(for: account) == [false])
+    }
+
+    /// Secondary meters are flagged independently of the main metric.
+    @Test func paceFlagsCoverMetersIndependently() {
+        let model = freshModel()
+        let account = Account(name: "A", provider: .mistralVibe, enabled: true)
+        let now = Date()
+        let snapshot = UsageSnapshot(
+            used: 10, limit: 100,
+            resetDate: now.addingTimeInterval(20 * 86_400),
+            periodStart: now.addingTimeInterval(-10 * 86_400),
+            meters: [UsageMeter(
+                used: 80, limit: 100, unit: .percent, label: "Included API",
+                resetDate: now.addingTimeInterval(20 * 86_400),
+                periodStart: now.addingTimeInterval(-10 * 86_400)
+            )]
+        )
+        model.accounts = [account]
+        model.states = [account.id: .loaded(snapshot)]
+
+        // Main metric ahead of pace, meter behind it.
+        #expect(model.statusBarPaceFlags(for: account) == [false, true])
+    }
+
     @Test func statusBarTextIncludesSecondaryMeters() {
         let model = freshModel()
         let account = Account(name: "Vibe", provider: .mistralVibe, enabled: true)

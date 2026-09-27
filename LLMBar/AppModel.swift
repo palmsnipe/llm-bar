@@ -264,6 +264,41 @@ final class AppModel {
         statusBarLines(for: account).joined(separator: "·")
     }
 
+    /// Pace flags aligned with statusBarLines: true when that metric's
+    /// remaining share has fallen below the share of the quota period
+    /// still remaining — i.e. usage is outpacing the calendar and the
+    /// quota will not last until the reset.
+    func statusBarPaceFlags(for account: Account) -> [Bool] {
+        guard account.enabled,
+              case let .loaded(snapshot) = states[account.id]
+        else { return [] }
+        var flags = [Self.isBehindPace(
+            remaining: snapshot.remainingFraction,
+            periodStart: snapshot.periodStart,
+            reset: snapshot.resetDate
+        )]
+        for meter in snapshot.meters {
+            flags.append(Self.isBehindPace(
+                remaining: meter.remainingFraction,
+                periodStart: meter.periodStart,
+                reset: meter.resetDate
+            ))
+        }
+        return flags
+    }
+
+    /// True when the remaining share of the quota is smaller than the
+    /// remaining share of the period.
+    private static func isBehindPace(remaining: Double, periodStart: Date?, reset: Date?) -> Bool {
+        guard let periodStart, let reset, reset > periodStart else { return false }
+        let remainingTime = reset.timeIntervalSince(Date())
+        guard remainingTime > 0 else { return false }
+        let totalTime = reset.timeIntervalSince(periodStart)
+        let expectedRemaining = remainingTime / totalTime
+        return remaining < expectedRemaining
+    }
+
+
     /// Hover tooltip for a status bar item, naming each metric.
     func statusBarToolTip(for account: Account) -> String {
         guard account.enabled,

@@ -130,6 +130,7 @@ enum ProviderClient {
             used: spend,
             limit: budget,
             resetDate: nextMonthStart(),
+            periodStart: start,
             unit: .currency(currency),
             detail: monthPaceDetail(spend: spend, code: currency)
         )
@@ -174,6 +175,7 @@ enum ProviderClient {
             used: spend,
             limit: budget,
             resetDate: nextMonthStart(),
+            periodStart: start,
             unit: .currency("USD"),
             detail: monthPaceDetail(spend: spend, code: "USD")
         )
@@ -229,6 +231,7 @@ enum ProviderClient {
             used: spend,
             limit: limit,
             resetDate: nextMonthStart(),
+            periodStart: monthToDateRange().start,
             unit: .currency(currency ?? "EUR")
         )
     }
@@ -303,10 +306,12 @@ enum ProviderClient {
         // A key with a spending cap reports its own limit and reset.
         if let limit = keyInfo.limit, limit > 0 {
             let remaining = keyInfo.limitRemaining ?? limit
+            let (reset, periodStart) = openRouterWindow(from: keyInfo.limitReset)
             return UsageSnapshot(
                 used: max(limit - remaining, 0),
                 limit: limit,
-                resetDate: openRouterReset(from: keyInfo.limitReset),
+                resetDate: reset,
+                periodStart: periodStart,
                 unit: .currency("USD"),
                 detail: keyInfo.usageDaily.map { String(localized: "Today: \(moneyString($0, code: "USD"))") }
             )
@@ -330,18 +335,21 @@ enum ProviderClient {
 
     /// limit_reset is a reset type, not a date: "daily", "weekly",
     /// "monthly", or null when the cap never resets.
-    private static func openRouterReset(from resetType: String?) -> Date? {
+    private static func openRouterWindow(from resetType: String?) -> (reset: Date?, periodStart: Date?) {
         let calendar = Calendar.current
+        let now = Date()
         switch resetType?.lowercased() {
         case "daily":
-            return calendar.nextDate(after: Date(), matching: DateComponents(hour: 0, minute: 0, second: 0),
-                                     matchingPolicy: .nextTime)
+            let reset = calendar.nextDate(after: now, matching: DateComponents(hour: 0, minute: 0, second: 0),
+                                          matchingPolicy: .nextTime)
+            return (reset, reset.map { $0.addingTimeInterval(-86_400) })
         case "weekly":
-            return calendar.date(byAdding: .day, value: 7, to: Date())
+            let reset = calendar.date(byAdding: .day, value: 7, to: now)
+            return (reset, now)
         case "monthly":
-            return nextMonthStart()
+            return (nextMonthStart(), monthToDateRange().start)
         default:
-            return nil
+            return (nil, nil)
         }
     }
 
@@ -399,6 +407,7 @@ enum ProviderClient {
                         used: vibe.usedAmount,
                         limit: vibe.initialBudget,
                         resetDate: vibe.resetAt ?? nextMonthStart(),
+                        periodStart: monthToDateRange().start,
                         unit: .currency(vibe.currency),
                         label: String(localized: "monthly plan"),
                         meters: budgets.api.map { api in
@@ -407,7 +416,8 @@ enum ProviderClient {
                                 limit: api.initialBudget,
                                 unit: .currency(api.currency),
                                 label: String(localized: "Included API"),
-                                resetDate: api.resetAt
+                                resetDate: api.resetAt,
+                                periodStart: monthToDateRange().start
                             )]
                         } ?? []
                     )
@@ -468,6 +478,7 @@ enum ProviderClient {
             used: json.usagePercentage,
             limit: 100,
             resetDate: json.resetAt.flatMap(iso8601Date),
+            periodStart: monthToDateRange().start,
             unit: .percent,
             label: String(localized: "monthly plan")
         )
@@ -621,7 +632,8 @@ enum ProviderClient {
                 limit: other.0.limit,
                 unit: other.0.unit,
                 label: other.1,
-                resetDate: other.0.resetDate
+                resetDate: other.0.resetDate,
+                periodStart: other.0.periodStart
             )]
         }
         return snapshot
@@ -644,11 +656,17 @@ enum ProviderClient {
         // durations; the label comes from limit_window_seconds, since a
         // weekly quota can sit in either slot depending on the plan.
         let label = windowLabel(window.limitWindowSeconds)
+        // Rolling window: the period spans from the reset back by the
+        // window duration.
+        let periodStart = resetDate.flatMap { reset in
+            window.limitWindowSeconds.map { reset.addingTimeInterval(-$0) }
+        }
         return (
             UsageSnapshot(
                 used: used,
                 limit: 100,
                 resetDate: resetDate,
+                periodStart: periodStart,
                 unit: .percent,
                 label: label
             ),

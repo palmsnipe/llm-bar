@@ -88,6 +88,32 @@ struct StatusItemControllerTests {
         let secondLineStart = firstLine.location + 1
         let regularFont = title.attribute(.font, at: secondLineStart, effectiveRange: nil) as? NSFont
         #expect(regularFont?.fontDescriptor.symbolicTraits.contains(.bold) == false)
+
+        // Ahead of pace: no orange coloring on either line.
+        #expect(title.attribute(.foregroundColor, at: 0, effectiveRange: nil) == nil)
+        #expect(title.attribute(.foregroundColor, at: secondLineStart, effectiveRange: nil) == nil)
+
+        // Behind pace on the meter: the second line turns orange, the main
+        // line stays uncolored.
+        let now = Date()
+        model.states = [account.id: .loaded(UsageSnapshot(
+            used: 10, limit: 150,
+            resetDate: now.addingTimeInterval(20 * 86_400),
+            periodStart: now.addingTimeInterval(-10 * 86_400),
+            meters: [UsageMeter(used: 98.5, limit: 100, unit: .currency("USD"),
+                                label: "Included API",
+                                resetDate: now.addingTimeInterval(20 * 86_400),
+                                periodStart: now.addingTimeInterval(-10 * 86_400))]
+        ))]
+
+        guard let flagged = controller.statusButtons.first?.attributedTitle else {
+            Issue.record("expected an attributed title")
+            return
+        }
+        let orangeAtMeter = flagged.attribute(.foregroundColor, at: secondLineStart,
+                                              effectiveRange: nil) as? NSColor
+        #expect(orangeAtMeter == NSColor.systemOrange)
+        #expect(flagged.attribute(.foregroundColor, at: 0, effectiveRange: nil) == nil)
     }
 
     @Test func clickingStatusItemSizesPopoverContent() {        let model = freshModel()
