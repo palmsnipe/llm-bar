@@ -380,18 +380,22 @@ enum ProviderClient {
     /// The Mistral Vibe CLI stores its API key in $VIBE_HOME/.env as
     /// MISTRAL_API_KEY=..., but the plan's usage percentage is only exposed
     /// by the console's tRPC endpoint, which authenticates with the browser
-    /// session. Only the csrftoken and ory_session_* cookies are forwarded,
-    /// exactly as the console itself does.
+    /// session. All pasted cookies are forwarded, exactly as the console
+    /// itself does — its backend rejects requests missing the csrf_token_*
+    /// server-side cookie.
     static func fetchMistralVibe(apiKey: String?, cookieHeader: String?) async throws -> UsageSnapshot {
         let pasted = normalizeCookieHeader(cookieHeader ?? "")
 
         if !pasted.isEmpty {
             guard let csrf = cookieValue(named: "csrftoken", in: pasted),
-                  let sessionPair = firstCookiePair(startingWith: "ory_session_", in: pasted)
+                  firstCookiePair(startingWith: "ory_session_", in: pasted) != nil
             else {
                 throw ProviderError.incompleteConsoleSession
             }
-            let cookie = "csrftoken=\(csrf); \(sessionPair)"
+            // The console validates its whole cookie set (including the
+            // csrf_token_* server-side cookie), so forward everything the
+            // browser sends — trimming to csrftoken + ory_session gets a 500.
+            let cookie = pasted
 
             // The subscription page carries the included monthly allowances
             // with amounts and an exact reset date — the richest source.

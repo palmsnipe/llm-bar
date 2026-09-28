@@ -277,6 +277,9 @@ struct MistralVibeTests {
             let cookie = request.value(forHTTPHeaderField: "Cookie") ?? ""
             #expect(cookie.contains("ory_session_admin=dummy+value=="))
             #expect(cookie.contains("csrftoken=token-1"))
+            // The console's backend 500s without the csrf_token_* cookie,
+            // so the full set must be forwarded, not just the session pair.
+            #expect(cookie.contains("csrf_token_abc123=dummy-not-used"))
             #expect(!cookie.contains("admin.mistral.ai"))
             return Fixtures.ok(html)
         }
