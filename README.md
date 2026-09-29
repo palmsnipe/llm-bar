@@ -2,6 +2,8 @@
 
 A macOS status bar app that shows how much usage you have left with your LLM providers.
 
+![LLM Bar showing ChatGPT and Mistral usage in the menu bar](assets/screenshot.png)
+
 Clicking a status item opens the full list: each account shows a progress bar with a **pace tick** — a notch marking where on-pace usage would sit at the current time. If the fill has passed the tick, the quota is being spent faster than the calendar. Status bar lines whose remaining percentage falls below the prorated baseline render in **orange**.
 
 Built with SwiftUI, targeting the latest macOS (27+), and using Xcode's new JSON project format (`project.xcproj` — no `project.pbxproj`). Available in English and French (the app follows the system language).
@@ -30,7 +32,7 @@ How "remaining" is computed:
 
 - **OpenAI / Anthropic** do not expose your budget through the API, so spend is measured against a monthly budget you set in Settings. Resets at the start of the next calendar month.
 - **Mistral (Admin API)** reports the organization spend limit; your Settings budget is used as a fallback if none is configured (the Admin API is currently an enterprise-tier preview, so the app parses its responses defensively).
-- **Mistral (Vibe)** tries the key stored by the Vibe CLI first: if it has Mistral Admin API access, usage (month-to-date spend and the organization spend limit) is read directly with no extra setup. Otherwise it needs a browser session for the [subscription page](https://admin.mistral.ai/subscription) (the plan's included allowances, embedded in its Next.js flight data like CodexBar parses it) or the console's `billing.vibeUsage` tRPC percentage: sign in at [admin.mistral.ai](https://admin.mistral.ai), then paste either a request's `Cookie` header (DevTools → Network) or the `ory_session_*` and `csrftoken` rows from DevTools → Application → Cookies into the account's "Console cookies" field in Settings — both formats work, only those two cookies are sent, and the value is stored in the Keychain until the session expires.
+- **Mistral (Vibe)** tries the key stored by the Vibe CLI first: if it has Mistral Admin API access, usage (month-to-date spend and the organization spend limit) is read directly with no extra setup. Otherwise it needs a browser session for the [subscription page](https://admin.mistral.ai/subscription) (the plan's included allowances, embedded in its Next.js flight data like CodexBar parses it) or the console's `billing.vibeUsage` tRPC percentage: sign in at [admin.mistral.ai](https://admin.mistral.ai), then paste either a request's `Cookie` header (DevTools → Network) or all the cookie rows from DevTools → Application → Cookies into the account's "Console cookies" field in Settings — both formats work, the pasted cookie set is forwarded as-is, and the value is stored in the Keychain until the session expires.
 - **OpenRouter** uses the key's spending cap when one is set (with its reset schedule), otherwise the prepaid credit balance.
 - **ChatGPT** subscriptions (Plus/Pro) have no official usage API. Like [CodexBar](https://github.com/steipete/CodexBar), the app reads the OAuth token stored by the Codex CLI (`~/.codex/auth.json`) and shows the tighter of the two quota windows. One-time setup:
 
@@ -104,6 +106,8 @@ API keys are stored in the macOS Keychain and sent only to the provider's own us
 ## Project layout
 
 ```
+├── assets
+│   └── screenshot.png     # Screenshot shown above
 ├── LLMBar.xcodeproj
 │   └── project.xcproj        # Xcode JSON project format (no pbxproj)
 ├── LLMBar
