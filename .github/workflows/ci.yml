@@ -1,8 +1,9 @@
 name: CI
 
-on:
-  push:
-  pull_request:
+# Manual runs only for now: GitHub's hosted macOS images do not carry
+# Xcode 27 / the macOS 27 SDK yet, so every push would fail. Switch back
+# to `push` + `pull_request` once the runner images include it.
+on: workflow_dispatch
 
 jobs:
   build-and-test:
