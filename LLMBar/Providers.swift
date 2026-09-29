@@ -32,7 +32,7 @@ enum ProviderError: LocalizedError, Equatable {
         case .missingConsoleSession:
             return String(localized: "Mistral (Vibe): usage needs a console session. Sign in at admin.mistral.ai in your browser, copy the Cookie header of any request there, and paste it in Settings.")
         case .incompleteConsoleSession:
-            return String(localized: "Mistral (Vibe): the pasted cookies must include an ory_session_* cookie and csrftoken. Copy the full Cookie header of a request to admin.mistral.ai.")
+            return String(localized: "Mistral (Vibe): the pasted cookies must include an ory_session_* cookie. Copy all cookies shown for admin.mistral.ai in DevTools and paste them in Settings.")
         case .consoleSessionRejected:
             return String(localized: "Mistral (Vibe): the console rejected this session. Sign in again at admin.mistral.ai and paste a fresh Cookie header in Settings.")
         case let .noUsageData(provider):
@@ -387,15 +387,17 @@ enum ProviderClient {
         let pasted = normalizeCookieHeader(cookieHeader ?? "")
 
         if !pasted.isEmpty {
-            guard let csrf = cookieValue(named: "csrftoken", in: pasted),
-                  firstCookiePair(startingWith: "ory_session_", in: pasted) != nil
+            guard firstCookiePair(startingWith: "ory_session_", in: pasted) != nil
             else {
                 throw ProviderError.incompleteConsoleSession
             }
-            // The console validates its whole cookie set (including the
-            // csrf_token_* server-side cookie), so forward everything the
-            // browser sends — trimming to csrftoken + ory_session gets a 500.
+            // csrftoken is session-scoped and often absent from a DevTools
+            // copy; the tRPC GET works without it, so only send X-CSRFToken
+            // when it is present. The console validates its whole cookie
+            // set (including the csrf_token_* server-side cookie), so
+            // forward everything the browser sends.
             let cookie = pasted
+            let csrf = cookieValue(named: "csrftoken", in: pasted)
 
             // The subscription page carries the included monthly allowances
             // with amounts and an exact reset date — the richest source.
@@ -436,12 +438,10 @@ enum ProviderClient {
             // monthly usage percentage.
             let data: Data
             do {
+                var trpcHeaders = ["Accept": "*/*", "Cookie": cookie]
+                if let csrf { trpcHeaders["X-CSRFToken"] = csrf }
                 data = try await get(vibeUsageURL,
-                                     headers: [
-                                         "Accept": "*/*",
-                                         "Cookie": cookie,
-                                         "X-CSRFToken": csrf,
-                                     ],
+                                     headers: trpcHeaders,
                                      provider: "Mistral (Vibe)")
             } catch let ProviderError.http(status, _, _) where status == 401 || status == 403 {
                 throw ProviderError.consoleSessionRejected

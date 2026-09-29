@@ -162,7 +162,7 @@ struct AccountEditor: View {
                     }
                     if provider == .mistralVibe {
                         SecureField("Console cookies", text: $consoleCookies,
-                                    prompt: Text("ory_session_…; csrftoken=…"))
+                                    prompt: Text("ory_session_…; csrf_token_…"))
                         if !isNew, model.consoleCookies(for: account) != nil {
                             Button("Clear stored session", role: .destructive) {
                                 model.clearConsoleCookies(for: account)
@@ -228,9 +228,9 @@ struct AccountEditor: View {
     private var keyFooter: String {
         if provider == .mistralVibe {
             if !isNew, model.consoleCookies(for: account) != nil {
-                return String(localized: "A console session is stored in the Keychain. Enter a new one only to replace it: sign in at admin.mistral.ai, then copy the Cookie header of any request, or the ory_session_* and csrftoken rows from DevTools → Application → Cookies.")
+                return String(localized: "A console session is stored in the Keychain. Enter a new one only to replace it: sign in at admin.mistral.ai, then copy the Cookie header of any request, or all the cookie rows from DevTools → Application → Cookies.")
             }
-            return String(localized: "Usually only needed if the CLI key cannot read usage: sign in at admin.mistral.ai, then copy a request's Cookie header (DevTools → Network), or the ory_session_* and csrftoken rows from DevTools → Application → Cookies — both paste formats work.")
+            return String(localized: "Usually only needed if the CLI key cannot read usage: sign in at admin.mistral.ai, then copy a request's Cookie header (DevTools → Network), or all the cookie rows from DevTools → Application → Cookies — both paste formats work.")
         }
         if provider == .chatgpt {
             return String(localized: "Usage is read from the login created by the Codex CLI (codex login). Nothing to paste.")

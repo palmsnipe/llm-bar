@@ -183,15 +183,27 @@ struct MistralVibeTests {
         #expect(snapshot.resetDate != nil)
     }
 
-    @Test func cookiesWithoutSessionOrCSRFAreRejected() async {
+    @Test func cookiesWithoutSessionAreRejected() async {
         await #expect(throws: ProviderError.incompleteConsoleSession) {
             _ = try await ProviderClient.fetch(
                 account: account(), apiKey: nil, consoleCookies: "csrftoken=only")
         }
-        await #expect(throws: ProviderError.incompleteConsoleSession) {
-            _ = try await ProviderClient.fetch(
-                account: account(), apiKey: nil, consoleCookies: "ory_session_admin=abc")
+    }
+
+    /// csrftoken is session-scoped and often absent from a DevTools copy; the
+    /// session cookie alone must be enough (X-CSRFToken is then omitted).
+    @Test func sessionOnlyCookiesWorkWithoutCSRFTokenHeader() async throws {
+        Fixtures.activate()
+        Fixtures.route("/subscription") { _ in (404, "not found") }
+        Fixtures.route("/api-ui/trpc/billing.vibeUsage") { request in
+            #expect(request.value(forHTTPHeaderField: "X-CSRFToken") == nil)
+            return Fixtures.ok(trPCBody)
         }
+
+        let snapshot = try await ProviderClient.fetch(
+            account: account(), apiKey: nil, consoleCookies: "ory_session_admin=abc; csrf_token_x=1")
+        #expect(snapshot.used == 40)
+        #expect(snapshot.unit == .percent)
     }
 
     @Test func rejectedSessionSurfacesActionableError() async {

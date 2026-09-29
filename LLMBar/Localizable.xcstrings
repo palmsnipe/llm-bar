@@ -111,13 +111,13 @@
         }
       }
     },
-    "A console session is stored in the Keychain. Enter a new one only to replace it: sign in at admin.mistral.ai, then copy the Cookie header of any request, or the ory_session_* and csrftoken rows from DevTools → Application → Cookies." : {
+    "A console session is stored in the Keychain. Enter a new one only to replace it: sign in at admin.mistral.ai, then copy the Cookie header of any request, or all the cookie rows from DevTools → Application → Cookies." : {
       "extractionState" : "manual",
       "localizations" : {
         "fr" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Une session console est stockée dans le trousseau. Saisissez-en une nouvelle uniquement pour la remplacer : connectez-vous à admin.mistral.ai, puis copiez l'en-tête Cookie d'une requête, ou les lignes ory_session_* et csrftoken depuis DevTools → Application → Cookies."
+            "value" : "Une session console est stockée dans le trousseau. Saisissez-en une nouvelle uniquement pour la remplacer : connectez-vous à admin.mistral.ai, puis copiez l'en-tête Cookie d'une requête, ou toutes les lignes de cookies depuis DevTools → Application → Cookies."
           }
         }
       }
@@ -397,13 +397,13 @@
         }
       }
     },
-    "Mistral (Vibe): the pasted cookies must include an ory_session_* cookie and csrftoken. Copy the full Cookie header of a request to admin.mistral.ai." : {
+    "Mistral (Vibe): the pasted cookies must include an ory_session_* cookie. Copy all cookies shown for admin.mistral.ai in DevTools and paste them in Settings." : {
       "extractionState" : "manual",
       "localizations" : {
         "fr" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Mistral (Vibe) : les cookies collés doivent contenir un cookie ory_session_* et le csrftoken. Copiez l'en-tête Cookie complet d'une requête vers admin.mistral.ai."
+            "value" : "Mistral (Vibe) : les cookies collés doivent contenir un cookie ory_session_*. Copiez tous les cookies affichés pour admin.mistral.ai dans DevTools et collez-les dans les réglages."
           }
         }
       }
@@ -705,13 +705,13 @@
         }
       }
     },
-    "Usually only needed if the CLI key cannot read usage: sign in at admin.mistral.ai, then copy a request's Cookie header (DevTools → Network), or the ory_session_* and csrftoken rows from DevTools → Application → Cookies — both paste formats work." : {
+    "Usually only needed if the CLI key cannot read usage: sign in at admin.mistral.ai, then copy a request's Cookie header (DevTools → Network), or all the cookie rows from DevTools → Application → Cookies — both paste formats work." : {
       "extractionState" : "manual",
       "localizations" : {
         "fr" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Nécessaire uniquement si la clé du CLI ne peut pas lire l'utilisation : connectez-vous à admin.mistral.ai, puis copiez l'en-tête Cookie d'une requête (DevTools → Réseau), ou les lignes ory_session_* et csrftoken depuis DevTools → Application → Cookies — les deux formats fonctionnent."
+            "value" : "Nécessaire uniquement si la clé du CLI ne peut pas lire l'utilisation : connectez-vous à admin.mistral.ai, puis copiez l'en-tête Cookie d'une requête (DevTools → Réseau), ou toutes les lignes de cookies depuis DevTools → Application → Cookies — les deux formats fonctionnent."
           }
         }
       }
