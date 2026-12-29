@@ -606,13 +606,13 @@
         }
       }
     },
-    "Reads your Vibe plan's monthly usage with the key stored by the Mistral Vibe CLI (~/.vibe/.env). If that key has Mistral Admin API access, nothing else is needed; otherwise paste a one-time console.mistral.ai session below." : {
+    "Reads your Vibe plan's monthly usage from Mistral's public billing API with the key stored by the Mistral Vibe CLI (~/.vibe/.env) — no extra setup. The console session below is only a fallback for keys without billing access." : {
       "extractionState" : "manual",
       "localizations" : {
         "fr" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Lit l'utilisation mensuelle de votre forfait Vibe avec la clé stockée par le CLI Mistral Vibe (~/.vibe/.env). Si cette clé dispose d'un accès à l'API Admin de Mistral, rien d'autre n'est nécessaire ; sinon, collez ci-dessous une session console.mistral.ai (une seule fois)."
+            "value" : "Lit l'utilisation mensuelle de votre forfait Vibe via l'API de facturation publique de Mistral avec la clé stockée par le CLI Mistral Vibe (~/.vibe/.env) — aucune configuration supplémentaire. La session console ci-dessous ne sert que de solution de repli pour les clés sans accès à la facturation."
           }
         }
       }
@@ -705,13 +705,13 @@
         }
       }
     },
-    "Usually only needed if the CLI key cannot read usage: sign in at admin.mistral.ai, then copy a request's Cookie header (DevTools → Network), or all the cookie rows from DevTools → Application → Cookies — both paste formats work." : {
+    "Only needed as a fallback when the billing API cannot read the plan with the CLI key: sign in at admin.mistral.ai, then copy a request's Cookie header (DevTools → Network), or all the cookie rows from DevTools → Application → Cookies — both paste formats work." : {
       "extractionState" : "manual",
       "localizations" : {
         "fr" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Nécessaire uniquement si la clé du CLI ne peut pas lire l'utilisation : connectez-vous à admin.mistral.ai, puis copiez l'en-tête Cookie d'une requête (DevTools → Réseau), ou toutes les lignes de cookies depuis DevTools → Application → Cookies — les deux formats fonctionnent."
+            "value" : "Uniquement en solution de repli lorsque l'API de facturation ne peut pas lire le forfait avec la clé du CLI : connectez-vous à admin.mistral.ai, puis copiez l'en-tête Cookie d'une requête (DevTools → Réseau), ou toutes les lignes de cookies depuis DevTools → Application → Cookies — les deux formats fonctionnent."
           }
         }
       }
