@@ -4,6 +4,10 @@ import Testing
 
 @Suite(.serialized)
 struct MistralVibeTests {
+    /// Cookie-path tests pass an explicit empty key rather than nil:
+    /// `fetch` falls back to the real ~/.vibe/.env key on nil, which would
+    /// make them depend on the machine running them now that the billing
+    /// API is tried before the console session.
     private func account() -> Account {
         Account(name: "Vibe", provider: .mistralVibe, enabled: true)
     }
@@ -57,6 +61,8 @@ struct MistralVibeTests {
     /// A Vibe key with Admin API access reads usage without any cookie.
     @Test func adminCapableVibeKeyNeedsNoConsoleSession() async throws {
         Fixtures.activate()
+        // No billing access: the public billing API is skipped.
+        Fixtures.route("/v1/billing/budget") { _ in (404, #"{"detail":"Not Found"}"#) }
         Fixtures.route("/api/vibe/whoami") { _ in
             Fixtures.ok(#"{"plan_type":"education","plan_name":"Education"}"#)
         }
@@ -74,6 +80,106 @@ struct MistralVibeTests {
         #expect(abs(snapshot.used - 4) < 0.001)
         #expect(snapshot.limit == 20)
         #expect(snapshot.label == "monthly plan")
+    }
+
+    /// The public billing API reads the plan allowances with the CLI key
+    /// alone — no console session. The month window's exact amounts win
+    /// over the top-level percentage fields.
+    @Test func billingAPIReportsPlanAllowancesWithCLIKey() async throws {
+        Fixtures.activate()
+        Fixtures.route("/v1/billing/budget") { request in
+            #expect(request.url!.host == "api.mistral.ai")
+            #expect(request.value(forHTTPHeaderField: "Authorization") == "Bearer vibe-key")
+            return Fixtures.ok("""
+            {"vibe_budget":{"usage_percentage":99.0,"initial_budget":999.0,"included":true,\
+            "currency":"USD","reset_at":"2027-01-01T00:00:00Z","payg_enabled":false,\
+            "windows":[{"name":"month","amount":150.0,"used":70.3,\
+            "usage_percentage":46.87,"resets_at":"2027-01-01T00:00:00Z"}]},\
+            "api_budget":{"usage_percentage":15.7,"initial_budget":14.99,"included":true,\
+            "currency":"USD","reset_at":"2027-01-01T00:00:00Z",\
+            "windows":[{"name":"month","amount":14.99,"used":2.35,\
+            "usage_percentage":15.7,"resets_at":"2027-01-01T00:00:00Z"}]}}
+            """)
+        }
+        Fixtures.route("/v1/billing/subscription") { _ in
+            Fixtures.ok(#"{"plan_name":"EDU","vibe_payg_enabled":false}"#)
+        }
+
+        let snapshot = try await ProviderClient.fetch(account: account(), apiKey: "vibe-key")
+
+        #expect(abs(snapshot.used - 70.3) < 0.01)
+        #expect(snapshot.limit == 150)
+        #expect(snapshot.remainingPercent == 53)
+        if case let .currency(code) = snapshot.unit {
+            #expect(code == "USD")
+        } else {
+            Issue.record("expected currency unit")
+        }
+        let expectedReset = ISO8601DateFormatter().date(from: "2027-01-01T00:00:00Z")!
+        #expect(snapshot.resetDate == expectedReset)
+        #expect(snapshot.label == "EDU")
+
+        #expect(snapshot.meters.count == 1)
+        let apiMeter = snapshot.meters.first!
+        #expect(apiMeter.label == "Included API")
+        #expect(abs(apiMeter.used - 2.35) < 0.01)
+        #expect(apiMeter.limit == 14.99)
+        #expect(apiMeter.resetDate == expectedReset)
+    }
+
+    /// A budget response without a Vibe Code allowance reads as nil, so the
+    /// caller falls back to the console session.
+    @Test func billingAPIWithoutVibeAllowanceReturnsNil() async throws {
+        Fixtures.activate()
+        Fixtures.route("/v1/billing/budget") { _ in
+            Fixtures.ok(#"{"vibe_budget":{"usage_percentage":10.0,"included":false}}"#)
+        }
+        #expect(try await ProviderClient.fetchMistralVibeBilling(apiKey: "vibe-key") == nil)
+
+        Fixtures.route("/v1/billing/budget") { _ in
+            Fixtures.ok(#"{"api_budget":{"usage_percentage":10.0,"initial_budget":15.0}}"#)
+        }
+        #expect(try await ProviderClient.fetchMistralVibeBilling(apiKey: "vibe-key") == nil)
+    }
+
+    /// When the billing API is not served, the console session still works.
+    @Test func billingFailureFallsBackToConsoleSession() async throws {
+        Fixtures.activate()
+        Fixtures.route("/v1/billing/budget") { _ in (404, #"{"detail":"Not Found"}"#) }
+        let html = try subscriptionHTML()
+        Fixtures.route("/subscription") { _ in Fixtures.ok(html) }
+
+        let snapshot = try await ProviderClient.fetch(
+            account: account(), apiKey: "vibe-key",
+            consoleCookies: "ory_session_admin=abc; csrftoken=t")
+        #expect(snapshot.limit == 150)
+    }
+
+    /// Windows beyond the month (a week, say) stack as extra meters under
+    /// the main bar, next to the included API allowance.
+    @Test func extraBillingWindowsBecomeMeters() async throws {
+        Fixtures.activate()
+        Fixtures.route("/v1/billing/budget") { _ in
+            Fixtures.ok("""
+            {"vibe_budget":{"usage_percentage":46.87,"initial_budget":150.0,"included":true,\
+            "currency":"USD","reset_at":"2027-01-01T00:00:00Z",\
+            "windows":[{"name":"month","amount":150.0,"used":70.3,\
+            "usage_percentage":46.87,"resets_at":"2027-01-01T00:00:00Z"},\
+            {"name":"week","amount":35.0,"used":12.5,\
+            "usage_percentage":35.7,"resets_at":"2027-01-04T00:00:00Z"}]}}
+            """)
+        }
+        Fixtures.route("/v1/billing/subscription") { _ in (404, #"{"detail":"Not Found"}"#) }
+
+        let snapshot = try await ProviderClient.fetchMistralVibeBilling(apiKey: "vibe-key")
+        #expect(snapshot?.limit == 150)
+        // No plan name: the label falls back to "monthly plan".
+        #expect(snapshot?.label == "monthly plan")
+        #expect(snapshot?.meters.count == 1)
+        let week = snapshot?.meters.first!
+        #expect(week?.label == "week window")
+        #expect(abs((week?.used ?? 0) - 12.5) < 0.01)
+        #expect(week?.limit == 35)
     }
 
     private let trPCBody = """
@@ -116,7 +222,7 @@ struct MistralVibeTests {
 
         let snapshot = try await ProviderClient.fetch(
             account: account(),
-            apiKey: nil,
+            apiKey: "",
             consoleCookies: "ory_session_admin=abc; csrftoken=csrf-token-1")
 
         #expect(abs(snapshot.used - 9.78) < 0.01)
@@ -152,7 +258,7 @@ struct MistralVibeTests {
 
         let snapshot = try await ProviderClient.fetch(
             account: account(),
-            apiKey: nil,
+            apiKey: "",
             consoleCookies: "ory_session_admin=abc; csrftoken=t")
         #expect(snapshot.used == 40)
         #expect(snapshot.unit == .percent)
@@ -178,7 +284,7 @@ struct MistralVibeTests {
         }
 
         let snapshot = try await ProviderClient.fetch(
-            account: account(), apiKey: nil, consoleCookies: "ory_session_admin=abc; csrftoken=t")
+            account: account(), apiKey: "", consoleCookies: "ory_session_admin=abc; csrftoken=t")
         #expect(snapshot.used == 10)
         #expect(snapshot.resetDate != nil)
     }
@@ -186,7 +292,7 @@ struct MistralVibeTests {
     @Test func cookiesWithoutSessionAreRejected() async {
         await #expect(throws: ProviderError.incompleteConsoleSession) {
             _ = try await ProviderClient.fetch(
-                account: account(), apiKey: nil, consoleCookies: "csrftoken=only")
+                account: account(), apiKey: "", consoleCookies: "csrftoken=only")
         }
     }
 
@@ -201,7 +307,7 @@ struct MistralVibeTests {
         }
 
         let snapshot = try await ProviderClient.fetch(
-            account: account(), apiKey: nil, consoleCookies: "ory_session_admin=abc; csrf_token_x=1")
+            account: account(), apiKey: "", consoleCookies: "ory_session_admin=abc; csrf_token_x=1")
         #expect(snapshot.used == 40)
         #expect(snapshot.unit == .percent)
     }
@@ -212,7 +318,7 @@ struct MistralVibeTests {
 
         await #expect(throws: ProviderError.consoleSessionRejected) {
             _ = try await ProviderClient.fetch(
-                account: account(), apiKey: nil, consoleCookies: "ory_session_admin=abc; csrftoken=old")
+                account: account(), apiKey: "", consoleCookies: "ory_session_admin=abc; csrftoken=old")
         }
     }
 
@@ -220,6 +326,7 @@ struct MistralVibeTests {
     /// still validates the account through whoami, then asks for the session.
     @Test func validKeyWithoutCookiesRequestsConsoleSession() async throws {
         Fixtures.activate()
+        Fixtures.route("/v1/billing/budget") { _ in (404, #"{"detail":"Not Found"}"#) }
         Fixtures.route("/api/vibe/whoami") { request in
             #expect(request.value(forHTTPHeaderField: "Authorization") == "Bearer vibe-key")
             return Fixtures.ok(#"{"plan_type":"pro","plan_name":"Pro"}"#)
@@ -234,6 +341,7 @@ struct MistralVibeTests {
 
     @Test func invalidKeySurfacesHTTPError() async {
         Fixtures.activate()
+        Fixtures.route("/v1/billing/budget") { _ in (401, #"{"detail":"Unauthorized"}"#) }
         Fixtures.route("/api/vibe/whoami") { _ in (401, #"{"detail":"Unauthorized"}"#) }
 
         do {
@@ -265,7 +373,7 @@ struct MistralVibeTests {
 
         do {
             _ = try await ProviderClient.fetch(account: account(),
-                                               apiKey: nil,
+                                               apiKey: "",
                                                consoleCookies: "ory_session_admin=abc; csrftoken=t")
             Issue.record("expected an error")
         } catch let error as ProviderError {
@@ -303,7 +411,7 @@ struct MistralVibeTests {
         ].joined(separator: "\n")
 
         let snapshot = try await ProviderClient.fetch(
-            account: account(), apiKey: nil, consoleCookies: tablePaste)
+            account: account(), apiKey: "", consoleCookies: tablePaste)
         #expect(snapshot.limit == 150)
     }
 

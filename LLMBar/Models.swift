@@ -61,7 +61,7 @@ enum ProviderKind: String, Codable, CaseIterable, Identifiable {
         case .mistral:
             String(localized: "Uses the Mistral Admin API to read month-to-date spend and the organization spend limit.")
         case .mistralVibe:
-            String(localized: "Reads your Vibe plan's monthly usage with the key stored by the Mistral Vibe CLI (~/.vibe/.env). If that key has Mistral Admin API access, nothing else is needed; otherwise paste a one-time console.mistral.ai session below.")
+            String(localized: "Reads your Vibe plan's monthly usage from Mistral's public billing API with the key stored by the Mistral Vibe CLI (~/.vibe/.env) — no extra setup. The console session below is only a fallback for keys without billing access.")
         case .openrouter:
             String(localized: "Reads the spending cap and remaining credits of your OpenRouter API key.")
         case .chatgpt:

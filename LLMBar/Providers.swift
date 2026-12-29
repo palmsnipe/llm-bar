@@ -355,6 +355,130 @@ enum ProviderClient {
 
     // MARK: - Mistral Vibe (subscription)
 
+    /// Public billing API the Vibe CLI itself reads for its plan footer
+    /// (vibe/app_server/_billing.py): /v1/billing/subscription names the
+    /// plan, /v1/billing/budget reports the monthly Vibe Code allowance and
+    /// the included API allowance, with their windows. It authenticates with
+    /// the plain CLI key — no browser session needed.
+    private static let billingBudgetURL = URL(string: "https://api.mistral.ai/v1/billing/budget")!
+    private static let billingSubscriptionURL = URL(string: "https://api.mistral.ai/v1/billing/subscription")!
+
+    private struct BillingBudgetResponse: Decodable {
+        let vibeBudget: BillingBudget?
+        let apiBudget: BillingBudget?
+    }
+
+    private struct BillingBudget: Decodable {
+        let usagePercentage: Double?
+        let initialBudget: Double?
+        let included: Bool?
+        let currency: String?
+        let resetAt: String?
+        let windows: [BillingWindow]?
+
+        /// Whether the plan includes this allowance. Vibe reads `included`,
+        /// falling back to a positive `initial_budget` on older backends.
+        var hasAllowance: Bool {
+            if let included { return included }
+            return (initialBudget ?? 0) > 0
+        }
+
+        var monthWindow: BillingWindow? {
+            windows?.first { $0.name == "month" }
+        }
+    }
+
+    private struct BillingWindow: Decodable {
+        let name: String?
+        let usagePercentage: Double?
+        let amount: Double?
+        let used: Double?
+        let resetsAt: String?
+    }
+
+    private struct BillingSubscription: Decodable {
+        let planName: String?
+    }
+
+    /// Reads the plan allowances from the public billing API. Returns nil
+    /// when the response carries no Vibe Code allowance (a platform that
+    /// does not serve billing, or a plan without one), so the caller can
+    /// fall back to the console session.
+    static func fetchMistralVibeBilling(apiKey: String) async throws -> UsageSnapshot? {
+        let decoder = JSONDecoder()
+        decoder.keyDecodingStrategy = .convertFromSnakeCase
+
+        let data = try await get(billingBudgetURL,
+                                 headers: ["Authorization": "Bearer \(apiKey)"],
+                                 provider: "Mistral (Vibe)")
+        guard let response = try? decoder.decode(BillingBudgetResponse.self, from: data),
+              let vibe = response.vibeBudget,
+              vibe.hasAllowance
+        else { return nil }
+
+        // The month window carries exact amounts; the top-level fields are
+        // the fallback for backends that predate windows.
+        let window = vibe.monthWindow
+        let limit = window?.amount ?? vibe.initialBudget ?? 0
+        let used = window?.used ?? vibe.usagePercentage.map { limit * $0 / 100 } ?? 0
+        guard limit > 0, used.isFinite else { return nil }
+
+        let resetDate = (window?.resetsAt ?? vibe.resetAt).flatMap(iso8601Date)
+        let periodStart = monthToDateRange().start
+        let currency = vibe.currency ?? "USD"
+
+        // The plan name labels the row; a failure here is not worth failing the read.
+        var label = String(localized: "monthly plan")
+        if let subscriptionData = try? await get(billingSubscriptionURL,
+                                                 headers: ["Authorization": "Bearer \(apiKey)"],
+                                                 provider: "Mistral (Vibe)"),
+           let subscription = try? decoder.decode(BillingSubscription.self, from: subscriptionData),
+           let planName = subscription.planName, !planName.isEmpty {
+            label = planName
+        }
+
+        var meters: [UsageMeter] = []
+        if let api = response.apiBudget, api.hasAllowance {
+            let apiWindow = api.monthWindow
+            let apiLimit = apiWindow?.amount ?? api.initialBudget ?? 0
+            let apiUsed = apiWindow?.used ?? api.usagePercentage.map { apiLimit * $0 / 100 } ?? 0
+            if apiLimit > 0 {
+                meters.append(UsageMeter(
+                    used: apiUsed,
+                    limit: apiLimit,
+                    unit: .currency(api.currency ?? currency),
+                    label: String(localized: "Included API"),
+                    resetDate: (apiWindow?.resetsAt ?? api.resetAt).flatMap(iso8601Date),
+                    periodStart: periodStart
+                ))
+            }
+        }
+        // Windows beyond the month (a week, say) stack as extra meters.
+        for extra in vibe.windows ?? [] where extra.name != "month" {
+            let extraLimit = extra.amount ?? 0
+            let extraUsed = extra.used ?? extra.usagePercentage.map { extraLimit * $0 / 100 } ?? 0
+            guard extraLimit > 0 else { continue }
+            meters.append(UsageMeter(
+                used: extraUsed,
+                limit: extraLimit,
+                unit: .currency(currency),
+                label: String(localized: "\(extra.name ?? "") window"),
+                resetDate: extra.resetsAt.flatMap(iso8601Date),
+                periodStart: nil
+            ))
+        }
+
+        return UsageSnapshot(
+            used: used,
+            limit: limit,
+            resetDate: resetDate,
+            periodStart: periodStart,
+            unit: .currency(currency),
+            label: label,
+            meters: meters
+        )
+    }
+
     /// tRPC batch endpoint the console's usage page calls (matches CodexBar's
     /// current implementation; the old /api/billing/v2/vibe-usage is gone).
     private static let vibeUsageURL = URL(string: "https://console.mistral.ai/api-ui/trpc/billing.vibeUsage?batch=1&input=%7B%220%22%3A%7B%22json%22%3Anull%2C%22meta%22%3A%7B%22values%22%3A%5B%22undefined%22%5D%2C%22v%22%3A1%7D%7D%7D")!
@@ -378,13 +502,21 @@ enum ProviderClient {
     }
 
     /// The Mistral Vibe CLI stores its API key in $VIBE_HOME/.env as
-    /// MISTRAL_API_KEY=..., but the plan's usage percentage is only exposed
-    /// by the console's tRPC endpoint, which authenticates with the browser
-    /// session. All pasted cookies are forwarded, exactly as the console
-    /// itself does — its backend rejects requests missing the csrf_token_*
-    /// server-side cookie.
+    /// MISTRAL_API_KEY=.... The public billing API reads the plan's
+    /// allowances with that key alone; the console session (subscription
+    /// page, then the tRPC percentage) is the fallback for keys without
+    /// billing access, and the Admin API the last resort. All pasted
+    /// cookies are forwarded, exactly as the console itself does — its
+    /// backend rejects requests missing the csrf_token_* server-side cookie.
     static func fetchMistralVibe(apiKey: String?, cookieHeader: String?) async throws -> UsageSnapshot {
         let pasted = normalizeCookieHeader(cookieHeader ?? "")
+
+        // The public billing API needs only the CLI key — try it before the
+        // browser-session scraping, which breaks whenever the console changes.
+        if let apiKey, !apiKey.isEmpty,
+           let snapshot = try? await fetchMistralVibeBilling(apiKey: apiKey) {
+            return snapshot
+        }
 
         if !pasted.isEmpty {
             guard firstCookiePair(startingWith: "ory_session_", in: pasted) != nil
